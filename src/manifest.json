@@ -24,5 +24,6 @@
   "modules/nutrition-basics.jsx",
   "modules/history.jsx",
   "modules/modals.jsx",
-  "modules/social-challenges.jsx"
+  "modules/social-challenges.jsx",
+  "modules/log-workout.jsx"
 ]
