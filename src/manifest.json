@@ -17,5 +17,7 @@
   "modules/quick-meals.jsx",
   "modules/recipes-shopping.jsx",
   "modules/forge-points.jsx",
-  "modules/goals.jsx"
+  "modules/goals.jsx",
+  "modules/library.jsx",
+  "modules/weekplan.jsx"
 ]
