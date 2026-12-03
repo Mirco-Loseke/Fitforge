@@ -31,7 +31,7 @@ const parseDate = (v) => {
   if (v == null || v === "") return null;
   if (typeof v === "number") return new Date(v < 1e12 ? v * 1000 : v);
   const s = String(v).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) { const d = new Date(s); return isNaN(d) ? null : d; }
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) { const d = new Date(s.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}(?::\d{2})?)\s*([+-]\d{2}):?(\d{2})$/, "$1T$2$3:$4")); return isNaN(d) ? null : d; }
   // 30.09.2026, 07:12  |  30.09.26 07:12
   let m = s.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})\D+(\d{1,2}):(\d{2})/) || s.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
   if (m) return berlin(+(m[3].length === 2 ? "20" + m[3] : m[3]), +m[2], +m[1], +(m[4] || 0), +(m[5] || 0));
@@ -87,6 +87,12 @@ const stageOf = (v) => {
   if (/bett|bed/.test(s)) return "inBed";
   return "asleep"; // "Schlafend"/"Asleep"/unspezifisch
 };
+function splitNights(rows) {
+  const sorted = rows.map(r => ({ r, s: parseDate(r.start), e: parseDate(r.end) })).filter(x => x.s && x.e).sort((a, b) => a.s - b.s);
+  const nights = []; let cur = null, lastEnd = 0;
+  for (const x of sorted) { if (!cur || x.s - lastEnd > 4 * 3600e3) nights.push(cur = []); cur.push(x.r); lastEnd = Math.max(lastEnd, x.e.getTime()); }
+  return nights;
+}
 function parseSleep(it) {
   let rows = it.samples;
   if (typeof rows === "string") rows = rows.split(/\n+/).map(l => { const [value, start, end] = l.split(/\s*;\s*/); return { value, start, end }; });
@@ -195,6 +201,102 @@ function parseBody(it) {
   return out;
 }
 
+// ─── App "Health Auto Export" (iOS) ──────────────────────────────────────────
+// EINE Automation auf dem iPhone schickt alle Werte + Trainings im Hintergrund (REST API, JSON):
+//   { data: { metrics: [{ name, units, data: [{ date, qty | Min/Avg/Max | systolic/diastolic | asleep/deep… }] }],
+//             workouts: [{ name, start, end, duration(s), activeEnergyBurned:{qty,units}, distance:{qty,units}, heartRate:{avg,max} }] } }
+// Wird hier in die normalen Einträge (series/body/sleep/workout) übersetzt.
+const HAE_DAILY = {
+  step_count: "steps", walking_running_distance: "distanceKm", flights_climbed: "flights",
+  active_energy: "kcal", basal_energy_burned: "basalKcal", apple_exercise_time: "exerciseMin",
+  apple_stand_hour: "standHours", time_in_daylight: "daylightMin", resting_heart_rate: "restingHR",
+  walking_heart_rate_average: "walkingHR", heart_rate_variability: "hrv", vo2_max: "vo2max",
+  walking_speed: "walkingSpeed", cycling_distance: "cycleKm", swimming_distance: "swimM",
+  blood_oxygen_saturation: "spo2", respiratory_rate: "respRate", body_temperature: "bodyTemp",
+  apple_sleeping_wrist_temperature: "wristTemp", blood_glucose: "glucose", dietary_water: "waterMl",
+  dietary_caffeine: "caffeineMg", mindful_minutes: "mindfulMin", environmental_audio_exposure: "noiseDb",
+};
+const HAE_BODY = { weight_body_mass: "weight", body_fat_percentage: "bodyFat", lean_body_mass: "leanMass", body_mass_index: "bmi" };
+const qtyOf = (x) => (x && typeof x === "object" ? num(x.qty ?? x.Avg ?? x.avg) : num(x));
+// Einheiten auf das umrechnen, was METRICS/parseBody erwarten
+function haeUnit(key, v, units) {
+  const u = String(units || "").toLowerCase();
+  if (v == null) return null;
+  if (key === "swimM") return u === "km" ? v * 1000 : u === "mi" ? v * 1609.34 : u === "yd" ? v * 0.9144 : v;
+  if (/Km$/.test(key)) return u === "m" ? v / 1000 : u === "mi" ? v * 1.60934 : v;
+  if (/kcal/i.test(key)) return u === "kj" ? v / 4.184 : v;
+  if (key === "waterMl") return u === "l" ? v * 1000 : u.includes("fl_oz") ? v * 29.5735 : v;
+  if (key === "walkingSpeed") return u === "mi/hr" || u === "mph" ? v * 1.60934 : u === "m/s" ? v * 3.6 : v;
+  if (/Temp$/.test(key)) return u.includes("f") ? (v - 32) / 1.8 : v;
+  if (key === "weight" || key === "leanMass") return u === "lb" || u === "lbs" ? v * 0.453592 : u === "g" ? v / 1000 : v;
+  return v;
+}
+const isHAE = (b) => b && typeof b === "object" && b.data && (Array.isArray(b.data.metrics) || Array.isArray(b.data.workouts));
+function fromHAE(body, errors) {
+  const items = [], bodyByDay = {};
+  for (const m of body.data.metrics || []) {
+    const name = String(m?.name || ""), rows = Array.isArray(m?.data) ? m.data : [];
+    if (!rows.length) continue;
+    if (name === "heart_rate") {
+      for (const [k, f] of [["hrAvg", "Avg"], ["hrMin", "Min"], ["hrMax", "Max"]])
+        items.push({ type: "series", metric: k, samples: rows.map(r => ({ date: r.date, value: num(r[f] ?? r.qty) })) });
+    } else if (name === "blood_pressure") {
+      items.push({ type: "series", metric: "bpSys", samples: rows.map(r => ({ date: r.date, value: num(r.systolic) })) });
+      items.push({ type: "series", metric: "bpDia", samples: rows.map(r => ({ date: r.date, value: num(r.diastolic) })) });
+    } else if (name === "sleep_analysis") {
+      if (rows.some(r => r.value != null && (r.startDate || r.start))) {
+        // Einzelphasen (nicht zusammengefasst) → normale Schlaf-Auswertung, pro Nacht gruppiert übers Aufwachdatum
+        items.push({ type: "sleep", samples: rows.map(r => ({ value: r.value, start: r.startDate || r.start, end: r.endDate || r.end })), _multi: true });
+      } else {
+        // Zusammengefasst pro Nacht (Stunden)
+        for (const r of rows) items.push({ type: "haeSleep", ...r });
+      }
+    } else if (HAE_BODY[name]) {
+      const k = HAE_BODY[name];
+      for (const r of rows) {
+        const d = parseDate(r.date); const v = haeUnit(k, qtyOf(r), m.units);
+        if (!d || v == null) continue;
+        const day = berlinDay(d);
+        const cur = bodyByDay[day] || (bodyByDay[day] = { type: "body", date: r.date });
+        if (parseDate(cur.date) <= d) cur.date = r.date; // späteste Messung des Tages bestimmt die Uhrzeit
+        cur[k] = v;                                      // Zeilen kommen chronologisch → letzter Wert gewinnt
+      }
+    } else if (HAE_DAILY[name]) {
+      const k = HAE_DAILY[name];
+      items.push({ type: "series", metric: k, samples: rows.map(r => ({ date: r.date, value: haeUnit(k, qtyOf(r), m.units) })) });
+    }
+  }
+  for (const b of Object.values(bodyByDay)) if (b.weight != null || b.bodyFat != null) items.push(b);
+  for (const w of body.data.workouts || []) {
+    const dist = w.distance || w.totalDistance, kcal = w.activeEnergyBurned || w.activeEnergy || w.totalEnergy;
+    const km = dist ? haeUnit("distanceKm", qtyOf(dist), dist.units) : null;
+    const kc = kcal && !Array.isArray(kcal) ? haeUnit("kcal", qtyOf(kcal), kcal.units) : null;
+    const hr = w.heartRate || {};
+    items.push({
+      type: "workout", name: w.name, start: w.start, end: w.end,
+      duration: num(w.duration) != null ? num(w.duration) / 60 : null,
+      km, kcal: kc,
+      hrAvg: qtyOf(hr.avg) ?? qtyOf(w.avgHeartRate), hrMax: qtyOf(hr.max) ?? qtyOf(w.maxHeartRate),
+    });
+  }
+  if (!items.length) errors.push("Health Auto Export: keine bekannten Werte im Paket");
+  return items;
+}
+// Zusammengefasster Schlaf aus Health Auto Export (Werte in Stunden)
+function parseHaeSleep(r) {
+  const h = (v) => Math.round((num(v) || 0) * 60);
+  const wake = parseDate(r.sleepEnd || r.inBedEnd || r.date), bed = parseDate(r.sleepStart || r.inBedStart);
+  if (!wake) throw new Error("sleep: Datum fehlt");
+  const deep = h(r.deep), rem = h(r.rem), core = h(r.core);
+  const asleep = h(r.totalSleep) || (deep + rem + core) || h(r.asleep);
+  if (!asleep) throw new Error("sleep: keine Schlafdauer");
+  return {
+    date: berlinDay(wake), asleepMin: asleep, deepMin: deep, remMin: rem, coreMin: core, awakeMin: h(r.awake),
+    bedtime: bed ? berlinTime(bed) : null, wakeTime: berlinTime(wake), bedTs: bed ? bed.getTime() : null, wakeTs: wake.getTime(),
+    receivedAt: Date.now(),
+  };
+}
+
 export default async function handler(req, res) {
   cors(res);
   if (req.method === "OPTIONS") return res.status(204).end();
@@ -206,14 +308,17 @@ export default async function handler(req, res) {
 
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { return res.status(400).json({ error: "Kein gültiges JSON" }); } }
-  const items = Array.isArray(body) ? body : Array.isArray(body?.items) ? body.items : [body];
+  const errors = [];
+  const items = isHAE(body) ? fromHAE(body, errors) : Array.isArray(body) ? body : Array.isArray(body?.items) ? body.items : [body];
 
-  const add = { workouts: {}, sleep: {}, daily: {}, body: {} }, errors = [];
+  const add = { workouts: {}, sleep: {}, daily: {}, body: {} };
   for (const it of items) {
     try {
       const t = String(it?.type || "").toLowerCase();
       if (t === "workout") { const w = parseWorkout(it); add.workouts[w.id] = w; }
+      else if (t === "sleep" && it._multi) { for (const s of splitNights(it.samples).map(n => parseSleep({ samples: n }))) add.sleep[s.date] = s; }
       else if (t === "sleep") { const s = parseSleep(it); add.sleep[s.date] = s; }
+      else if (t === "haesleep") { const s = parseHaeSleep(it); add.sleep[s.date] = s; }
       else if (t === "daily") {
         const d = parseDaily(it);
         if (Object.keys(d).length <= 2) errors.push(`daily ${d.date}: keine Werte erkannt – sind die Felder im Kurzbefehl mit Variablen gefüllt? Empfangene Felder: ${Object.keys(it).join(", ")}`);
@@ -250,4 +355,4 @@ export default async function handler(req, res) {
   }
 }
 
-export const _test = { parseWorkout, parseSleep, parseDaily, parseSeries, parseBody, parseDate };
+export const _test = { fromHAE, parseHaeSleep, splitNights, parseWorkout, parseSleep, parseDaily, parseSeries, parseBody, parseDate };

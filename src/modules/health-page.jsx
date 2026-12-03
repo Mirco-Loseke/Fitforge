@@ -154,6 +154,19 @@ function HealthPage({health,data,isMobile,notify}){
             </>}
           </>)}
 
+          <div style={{margin:"14px 0",padding:14,borderRadius:14,background:"rgba(6,214,160,0.08)",border:"1px solid rgba(6,214,160,0.35)",fontSize:13,color:"#ccc",lineHeight:1.6}}>
+            <div style={{fontWeight:800,color:"#06D6A0",marginBottom:6}}>⭐ Empfohlen: alles mit EINER Automation</div>
+            App <b>„Health Auto Export“</b> (App Store, Premium nötig) installieren und Health-Zugriff auf <i>alles</i> erlauben, dann:<br/>
+            • <b>Automations → +</b> → Typ <b>REST API</b><br/>
+            • URL: <i>URL kopieren</i> (Schritt 1) einfügen<br/>
+            • <b>Headers → +</b>: Key {code("Authorization")}, Value: <i>„Bearer …“ kopieren</i> einfügen<br/>
+            • Data Type <b>Health Metrics</b>: <i>alle auswählen</i> · zweite Automation mit Data Type <b>Workouts</b><br/>
+            • Format <b>JSON</b>, Date Range <b>Last 7 Days</b>, Aggregate <b>Days</b>, Sync Cadence z. B. <b>1 Stunde</b><br/>
+            • Unten <b>„Manual Export“</b> einmal antippen → Werte erscheinen hier.<br/>
+            <span style={{color:"#888",fontSize:12}}>Schritte, Gewicht, Fett %, Puls, HRV, Schlaf, Kilometer, Kalorien und alle Watch-Trainings kommen damit automatisch – die Kurzbefehle unten brauchst du dann nicht.</span>
+          </div>
+          <div style={{fontSize:12,color:"#666",margin:"4px 0 10px"}}>Alternative ohne Zusatz-App (Kurzbefehle):</div>
+
           {step(2,"Kurzbefehl „FitForge Training“ anlegen",<>
             Kurzbefehle-App → <b>+</b> → Aktionen:<br/>
             • <b>Health-Samples suchen</b>: Typ <i>Trainings</i>, sortiert nach <i>Startdatum</i>, <i>Neueste zuerst</i>, Limit <i>1</i><br/>
