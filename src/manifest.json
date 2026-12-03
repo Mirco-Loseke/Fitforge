@@ -14,5 +14,8 @@
   "modules/wellbeing-checkin.jsx",
   "modules/coach-memory.jsx",
   "modules/coach-nudges.jsx",
-  "modules/quick-meals.jsx"
+  "modules/quick-meals.jsx",
+  "modules/recipes-shopping.jsx",
+  "modules/forge-points.jsx",
+  "modules/goals.jsx"
 ]
