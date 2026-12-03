@@ -21,5 +21,8 @@
   "modules/library.jsx",
   "modules/weekplan.jsx",
   "modules/health-page.jsx",
-  "modules/nutrition-basics.jsx"
+  "modules/nutrition-basics.jsx",
+  "modules/history.jsx",
+  "modules/modals.jsx",
+  "modules/social-challenges.jsx"
 ]
