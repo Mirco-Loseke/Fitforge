@@ -44,6 +44,23 @@ function precompileApp() {
   }
 }
 
+// Dev: Module roh ausliefern (?ffraw), damit der In-Browser-Loader sie selbst zusammenfügt –
+// sonst hängt Vite eigene React-Imports davor und alles kollidiert im gemeinsamen Scope.
+function rawModules() {
+  return {
+    name: 'ff-raw-modules',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const m = req.url && req.url.match(/^\/src\/([\w./-]+)\?ffraw/)
+        if (!m || m[1].includes('..')) return next()
+        try { res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.end(readFileSync('src/' + m[1], 'utf8')) }
+        catch { res.statusCode = 404; res.end() }
+      })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), precompileApp()],
+  plugins: [react(), precompileApp(), rawModules()],
 })

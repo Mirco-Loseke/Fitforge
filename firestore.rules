@@ -14,7 +14,17 @@ service cloud.firestore {
     // health, backup_*, route_* …  → ausschließlich der Besitzer.
     match /fitforge/{docId} {
       function isOwnDoc() { return signedIn() && docId.matches(me() + '_.+'); }
-      allow read, write: if isOwnDoc();
+      function isJournal() { return docId.matches(me() + '_journal_[0-9]{4}-[0-9]{2}'); }
+      function listSize(d, f) { return d.get(f, []).size(); }
+      allow read: if isOwnDoc();
+      // Normale Daten: Besitzer darf alles (Schutzlogik im Client, siehe fbSet)
+      allow write: if isOwnDoc() && !isJournal();
+      // Trainings-Protokoll: nur anlegen und ERWEITERN – nie verkleinern, nie löschen (Schutz vor Datenverlust)
+      allow create: if isOwnDoc() && isJournal();
+      allow update: if isOwnDoc() && isJournal()
+        && listSize(request.resource.data, 'workouts') >= listSize(resource.data, 'workouts')
+        && listSize(request.resource.data, 'weights') >= listSize(resource.data, 'weights')
+        && listSize(request.resource.data, 'measurements') >= listSize(resource.data, 'measurements');
     }
 
     // ── Gemeinsame Übungsbibliothek (ein Dokument für alle) ───────────────

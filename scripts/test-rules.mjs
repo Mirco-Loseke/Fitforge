@@ -16,6 +16,13 @@ const fr = { from: A, to: B, status: "pending" };
 const chal = { participants: [A], progress: { [A]: 0 }, penaltyApplied: { [A]: false }, invited: [B], status: "active", title: "x" };
 
 const cases = [
+  // Trainings-Protokoll (Journal): nur anlegen/erweitern
+  T("A legt eigenes Journal an", "ALLOW", req(A, "create", `/fitforge/${A}_journal_2026-04`, { workouts: [1] })),
+  T("A erweitert eigenes Journal", "ALLOW", req(A, "update", `/fitforge/${A}_journal_2026-04`, { workouts: [1, 2] }), { workouts: [1] }),
+  T("A verkleinert Journal → verboten", "DENY", req(A, "update", `/fitforge/${A}_journal_2026-04`, { workouts: [] }), { workouts: [1] }),
+  T("A löscht Journal → verboten", "DENY", req(A, "delete", `/fitforge/${A}_journal_2026-04`), { workouts: [1] }),
+  T("B liest Journal von A → verboten", "DENY", req(B, "get", `/fitforge/${A}_journal_2026-04`), { workouts: [1] }),
+  T("A schreibt weiter normale data", "ALLOW", req(A, "update", `/fitforge/${A}_data`, { value: {} }), { value: {} }),
   // Eigene Daten
   T("A liest eigene data", "ALLOW", req(A, "get", `/fitforge/${A}_data`), { value: {} }),
   T("A schreibt eigene data", "ALLOW", req(A, "update", `/fitforge/${A}_data`, { value: {} }), { value: {} }),

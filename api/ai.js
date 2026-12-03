@@ -120,6 +120,7 @@ Format in "reply": 1 Satz Einschätzung, dann "• "-Stichpunkte mit 2–4 konkr
   story: `Aufgabe: Coach-Fazit für eine Instagram-artige Wochen-Story (context.woche: Trainings, Volumen, Vergleich Vorwoche in %, schwerster Satz).
 Schreibe 3 kurze, persönliche, motivierende Sätze (du-Form), mit 1–2 Zahlen **fett**, und als letzte Zeile "🎯 " + ein konkretes, messbares Ziel für nächste Woche. Max. 60 Wörter, keine Aktionen.`,
   plan: "Aufgabe: Erstelle einen passenden Trainingsplan als create_plan-Aktion.",
+  weekplan: "Aufgabe: Wochenplaner (Training + Mahlzeiten für Mo–So). Schreibe in \"reply\" AUSSCHLIESSLICH das in der Nutzer-Nachricht beschriebene JSON-Objekt als Text (Schlüssel \"0\" bis \"6\" und \"message\"), keine Aktionen, kein weiterer Text.",
   meal: "Aufgabe: Schlage ein Gericht passend zu Ziel und heutigen Makros vor (suggest_meal).",
   progress: `Aufgabe: Progression fürs nächste Training. Nutze context.analyse.uebungen (e1RM-Verlauf), recentWorkouts und prs.
 Pro Kraftübung des gewählten bzw. zuletzt trainierten Plans ein konkretes Ziel (Gewicht in 2,5-kg- bzw. bei Kurzhanteln 1–2-kg-Schritten, Wiederholungen, Sätze).

@@ -400,6 +400,8 @@ const fbSet = async (key, value) => {
     const cleaned = stripBase64(value, key);
     if (uid) localStorage.setItem(`ff_${uid}_${key}`, JSON.stringify(cleaned));
     else localStorage.setItem("ff_" + key, JSON.stringify(cleaned));
+    // SCHUTZ 0: unverlierbares Monats-Protokoll (nur hinzufügen) – siehe src/modules/data-journal.jsx
+    if (key === "data" && uid) ffJournalWrite(uid, cleaned);
 
     if (!(window.firebaseDb && uid)) return "offline";
     if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
@@ -409,11 +411,11 @@ const fbSet = async (key, value) => {
     // Offline schlägt sie fehl → nichts wird geschrieben, lokal ist schon gesichert.
     // Schreibt ein anderes Gerät gleichzeitig, wiederholt Firestore die Transaktion
     // mit dem neuen Server-Stand → kein Gerät kann das andere blind überschreiben.
-    let conflictVal = null, backupVal = null;
+    let conflictVal = null, backupVal = null, toWrite = cleaned;
     try {
       await Promise.race([
         window.firebaseDb.runTransaction(async (t) => {
-          conflictVal = null; backupVal = null;
+          conflictVal = null; backupVal = null; toWrite = cleaned;
           const snap = await t.get(ref);
           const serverVal = snap.exists ? snap.data().value : null;
           if (serverVal != null) {
@@ -428,9 +430,12 @@ const fbSet = async (key, value) => {
               console.error(`BLOCKIERT: ${key} würde von ${countEntries(serverVal)} auf ${countEntries(cleaned)} Einträge schrumpfen`);
               conflictVal = serverVal; return;
             }
-            if (stableStr(serverVal) !== stableStr(cleaned)) backupVal = serverVal;
+            if (key === "user") toWrite = ffKeepFilledFields(serverVal, cleaned);
+            // Ernährung/Gesundheit: Tage aus der Cloud nie verlieren (Vereinigung statt Ersetzen)
+            if ((key === "nutrition" || key === "health") && serverVal && typeof serverVal === "object" && !Array.isArray(serverVal) && cleaned && typeof cleaned === "object") toWrite = { ...serverVal, ...cleaned };
+            if (stableStr(serverVal) !== stableStr(toWrite)) backupVal = serverVal;
           }
-          t.set(ref, { value: cleaned });
+          t.set(ref, { value: toWrite });
         }),
         new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000))
       ]);
@@ -2918,6 +2923,27 @@ function FitForge(){
     window.addEventListener("ff-cloud-conflict", onConflict);
     return () => window.removeEventListener("ff-cloud-conflict", onConflict);
   }, []);
+
+  // Journal: fehlende Trainings/Gewichte aus dem unverlierbaren Protokoll zurückholen (einmal pro Start,
+  // erst wenn der Cloud-Stand bestätigt und zusammengeführt ist – Tombstones sind dann bekannt).
+  const journalRestoredRef = useRef(false);
+  useEffect(() => {
+    if (!loaded || !cloudConfirmedRef.current["data"] || journalRestoredRef.current) return;
+    const uid = getUid(); if (!uid) return;
+    journalRestoredRef.current = true;
+    ffJournalRestore(uid, data).then(miss => {
+      const n = miss.workouts.length + miss.weights.length + miss.measurements.length;
+      if (!n) { ffJournalWrite(uid, data); return; }
+      setData(d => {
+        const haveW = new Set((d.workouts || []).map(w => String(w.id)));
+        const haveG = new Set((d.weightHistory || []).map(h => h.date));
+        const workouts = [...(d.workouts || []), ...miss.workouts.filter(w => !haveW.has(String(w.id)))].sort((a, b) => new Date(a.date) - new Date(b.date));
+        const weightHistory = [...(d.weightHistory || []), ...miss.weights.filter(h => !haveG.has(h.date))].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        return { ...d, workouts, weightHistory, measurements: (d.measurements || []).length ? d.measurements : miss.measurements };
+      });
+      setTimeout(() => showToast(`🛡️ ${n} verlorene Einträge aus der Sicherung wiederhergestellt`), 0);
+    }).catch(e => { journalRestoredRef.current = false; console.warn("Journal-Wiederherstellung:", e); });
+  }, [loaded, syncTick]);
 
   // Waage (Apple Health "body") → Gewichtsverlauf. Jeder Tag wird nur einmal übernommen (data.hkBodyImported),
   // manuell eingetragene oder gelöschte Tage bleiben unangetastet.
@@ -12490,15 +12516,10 @@ function WPEntryModal({dayName,editEntry,plans,library=[],dayEntries,onSave,onDe
   );
 }
 
-// ─── AI ASSISTANT SERVICE ───────────────────────────────────────────────────
+// ─── KI-WOCHENPLANER ────────────────────────────────────────────────────────
+// Läuft über /api/ai (Schlüssel bleibt auf dem Server). Früher: Gemini direkt aus dem Browser mit eigenem Schlüssel.
 const FitAssistantService = {
-  getApiKey: () => localStorage.getItem("ff_gemini_key"),
-  setApiKey: (key) => localStorage.setItem("ff_gemini_key", key),
-
-  generateRealAI: async (prompt, data, recipes, user, library, notify) => {
-    const key = FitAssistantService.getApiKey();
-    if (!key) throw new Error("Kein API Key gefunden.");
-
+  generateRealAI: async (prompt, data, recipes, user, library) => {
     const systemPrompt = `Du bist ein hochintelligenter Fitness-Assistent für die App 'FitForge'. 
 Aufgabe: Erstelle einen Wochenplan (0=Montag bis 6=Sonntag) im JSON Format.
 WICHTIG: Antworte AUSSCHLIESSLICH mit dem puren JSON Objekt ohne Markdown-Code-Blocks.
@@ -12531,62 +12552,11 @@ Struktur:
   "6": [items],
   "message": "Kurze, motivierende Zusammenfassung des Plans in Deutsch."
 }`;
-
-    const endpoints = [
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`,
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${key}`,
-      `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${key}`,
-      `https://generativelanguage.googleapis.com/v1/models/gemini-pro:generateContent?key=${key}`
-    ];
-
-    let lastError = null;
-    for (const url of endpoints) {
-      try {
-        const isV1beta = url.includes("v1beta");
-        const resp = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: systemPrompt }] }],
-            generationConfig: isV1beta ? { response_mime_type: "application/json" } : {}
-          })
-        });
-
-        if (!resp.ok) {
-           const err = await resp.json();
-           lastError = err.error?.message || "Fehler";
-           continue;
-        }
-
-        const resJson = await resp.json();
-        const text = resJson.candidates[0].content.parts[0].text;
-        return JSON.parse(text.replace(/```json/g, "").replace(/```/g, "").trim());
-      } catch (e) { lastError = e.message; continue; }
-    }
-
-    // FINAL FALLBACK: Dynamic Discovery
-    try {
-      const modelsResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
-      const modelsData = await modelsResp.json();
-      const geminiModel = (modelsData.models || []).find(m => m.name.includes("gemini") && m.supportedGenerationMethods?.includes("generateContent"));
-      if (geminiModel) {
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/${geminiModel.name}:generateContent?key=${key}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: systemPrompt }] }],
-              generationConfig: { response_mime_type: "application/json" }
-            })
-        });
-        if (resp.ok) {
-           const resJson = await resp.json();
-           const text = resJson.candidates[0].content.parts[0].text;
-           return JSON.parse(text.replace(/```json/g, "").replace(/```/g, "").trim());
-        }
-      }
-    } catch (discoveryErr) { console.error("Discovery failed", discoveryErr); }
-
-    throw new Error(`${lastError}. Tipp: Prüfe, ob die 'Generative Language API' für dein Projekt aktiviert ist.`);
+    const reply = await ffAskAI({ task: "weekplan", prompt: systemPrompt });
+    const txt = String(reply || "").replace(/```json/g, "").replace(/```/g, "");
+    const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+    if (a < 0 || b < a) throw new Error("Die KI hat keinen Plan geliefert – bitte nochmal versuchen");
+    return JSON.parse(txt.slice(a, b + 1));
   }
 };
 
@@ -12595,183 +12565,21 @@ function MagicAssistantModal({currentMonday,data,recipes,user,library,onApply,on
   const [loading,setLoading]=useState(false);
   const [result,setResult]=useState(null);
   const [history,setHistory]=useState([]);
-  const [showSettings, setShowSettings] = useState(false);
-  const [apiKey, setApiKey] = useState(FitAssistantService.getApiKey() || "");
   const [weekType, setWeekType] = useState("work"); // 'work' or 'holiday'
-
-  const saveSettings = () => {
-    FitAssistantService.setApiKey(apiKey);
-    setShowSettings(false);
-    notify("API Key gespeichert! 🔐");
-  };
 
   const generate = async () => {
     if(!prompt.trim()) return;
     setLoading(true);
     setHistory(h => [...h, {type:"user", text:prompt}]);
-    
-    if (FitAssistantService.getApiKey()) {
-      try {
-        const fullPrompt = `TYP: ${weekType === 'work' ? 'Arbeitswoche' : 'Urlaub/Frei'}. PROMPT: ${prompt}`;
-        const aiResponse = await FitAssistantService.generateRealAI(fullPrompt, data, recipes, user, library, notify);
-        const { message, ...weekMap } = aiResponse;
-        setResult(weekMap);
-        setHistory(h => [...h, {type:"ai", text: message || "Plan erstellt!"}]);
-      } catch (e) {
-        setHistory(h => [...h, {type:"ai", text: "Fehler: " + e.message + ". Bitte prüfe den API Key in den Einstellungen."}]);
-        setShowSettings(true);
-      }
-      setLoading(false);
-      setPrompt("");
-      return;
+    try {
+      const fullPrompt = `TYP: ${weekType === 'work' ? 'Arbeitswoche' : 'Urlaub/Frei'}. PROMPT: ${prompt}`;
+      const aiResponse = await FitAssistantService.generateRealAI(fullPrompt, data, recipes, user, library);
+      const { message, ...weekMap } = aiResponse;
+      setResult(weekMap);
+      setHistory(h => [...h, {type:"ai", text: message || "Plan erstellt!"}]);
+    } catch (e) {
+      setHistory(h => [...h, {type:"ai", text: "Das hat nicht geklappt: " + e.message}]);
     }
-
-    // fallback to legacy mock logic...
-    await new Promise(res => setTimeout(res, 2200));
-    // ... (rest of old generate logic follows if needed, but I'll replace it with a call to the improved one)
-    // Actually, I'll just keep the improved mock as fallback if no key is present.
-    
-    // ─── Phase 1: Context Extraction ───
-    const negators = ["kein", "keine", "nicht", "ohne", "verzicht", "außer", "statt"];
-    const isNegated = (term) => {
-      const idx = lower.indexOf(term);
-      if (idx === -1) return false;
-      const window = lower.substring(Math.max(0, idx - 20), idx);
-      return negators.some(n => window.includes(n));
-    };
-
-    const getFreq = (terms) => {
-      for(const t of (Array.isArray(terms) ? terms : [terms])) {
-        const regex = new RegExp(`(\\d+)\\s*(?:x|mal|pro|pro woche)\\s*(?:\\w+\\s*)?${t}`, 'i');
-        const match = lower.match(regex);
-        if (match) return parseInt(match[1]);
-        const regexRev = new RegExp(`${t}\\s*(?:\\w+\\s*)?\\s*(\\d+)\\s*(?:x|mal)`, 'i');
-        const matchRev = lower.match(regexRev);
-        if (matchRev) return parseInt(matchRev[1]);
-      }
-      return null;
-    };
-
-    // ─── Phase 2: Domain Mapping ───
-    const domain = {
-      chest: { kw: ["brust", "chest", "push", "drücken"], active: false, freq: 0, neg: false },
-      legs:  { kw: ["bein", "leg", "knie", "lower"], active: false, freq: 0, neg: false },
-      back:  { kw: ["rücken", "back", "pull", "zug"], active: false, freq: 0, neg: false },
-      cardio: { kw: ["cardio", "laufen", "run", "ausdauer"], active: false, freq: 0, neg: false },
-      walk:  { kw: ["spazieren", "walk", "gehen", "schritte"], active: false, freq: 0, neg: false },
-    };
-
-    Object.keys(domain).forEach(k => {
-      const g = domain[k];
-      g.active = g.kw.some(kw => lower.includes(kw));
-      g.neg = g.kw.some(kw => isNegated(kw));
-      g.freq = getFreq(g.kw) || (g.active ? 2 : 0);
-    });
-
-    const chickenPref = lower.includes("hähnchen") || lower.includes("chicken");
-    const veggiePref  = lower.includes("veggie") || lower.includes("vegetarisch") || isNegated("fleisch");
-    const veganPref   = lower.includes("vegan");
-
-    // ─── Phase 3: Selection ───
-    const findPlan = (terms) => {
-      return data.plans.find(p => 
-        terms.some(t => p.name.toLowerCase().includes(t)) || 
-        p.exercises.some(e => terms.some(t => e.name.toLowerCase().includes(t)))
-      ) || data.plans[0];
-    };
-
-    const findRecipes = () => {
-      let pool = [];
-      if (veganPref) pool = recipes.filter(r => r.tags?.includes("Vegan"));
-      else if (veggiePref) pool = recipes.filter(r => r.tags?.includes("Vegan") || r.tags?.includes("Veggie"));
-      else if (chickenPref) pool = recipes.filter(r => r.name.toLowerCase().includes("hähnchen"));
-      
-      // Add favorites to pool for more variety if specific filter didn't yield enough
-      const favorites = recipes.filter(r => r.favorite);
-      
-      let finalPool = pool.length > 0 ? pool : (favorites.length > 0 ? favorites : recipes);
-      // Ensure we have at least a few for variety
-      if (finalPool.length < 3 && favorites.length > 0) finalPool = [...new Set([...finalPool, ...favorites])];
-      if (finalPool.length < 1) finalPool = recipes;
-
-      return finalPool;
-    };
-
-    // ─── Phase 4: Build Week ───
-    const weekMap = {};
-    const daysArr = [0,1,2,3,4,5,6];
-    
-    // Distribution helpers
-    const mainTrainingFreq = Math.max(
-      domain.chest.active && !domain.chest.neg ? domain.chest.freq : 0,
-      domain.legs.active && !domain.legs.neg ? domain.legs.freq : 0,
-      domain.back.active && !domain.back.neg ? domain.back.freq : 0,
-      3
-    );
-
-    const available = [...daysArr];
-    const pickDay = () => available.splice(Math.floor(Math.random() * available.length), 1)[0];
-
-    // Priority 1: Training
-    const trainDays = [];
-    for(let i=0; i<Math.min(mainTrainingFreq, 5) && available.length > 0; i++) {
-      trainDays.push(pickDay());
-    }
-
-    // Priority 2: Cardio
-    const cardioFrequency = domain.cardio.neg ? 0 : (domain.cardio.active ? domain.cardio.freq : 1);
-    const cDays = [];
-    for(let i=0; i<cardioFrequency && available.length > 0; i++) {
-        cDays.push(pickDay());
-    }
-
-    // Priority 3: Walk
-    const walkFrequency = domain.walk.neg ? 0 : (domain.walk.active ? domain.walk.freq : 1);
-    const wDays = [];
-    for(let i=0; i<walkFrequency && available.length > 0; i++) {
-        wDays.push(available.includes(pickDay()) ? pickDay() : null); 
-    }
-
-    const recipePool = findRecipes();
-    
-    daysArr.forEach(d => {
-      const items = [];
-      // Cycle through recipes for variety
-      const currentRecipe = recipePool[d % recipePool.length];
-      
-      items.push({id:uid(),type:"meal",startTime:"08:00",mealPreset:"Frühstück",mealName:"Protein-Overnight-Oats",calories:380});
-      items.push({id:uid(),type:"meal",startTime:"13:00",mealPreset:"Mittagessen",mealName:currentRecipe.name,calories:currentRecipe.kcal});
-
-      if(trainDays.includes(d)) {
-          let p;
-          if (domain.chest.active && !domain.chest.neg) p = findPlan(domain.chest.kw);
-          else if (domain.back.active && !domain.back.neg) p = findPlan(domain.back.kw);
-          else p = data.plans[d % data.plans.length];
-          items.push({id:uid(),type:"training",startTime:"17:30",planId:String(p?.id || 1),notes:"KI-Optimiert"});
-      } else if(cDays.includes(d)) {
-          items.push({id:uid(),type:"other",startTime:"07:00",title:"Cardio/Laufen 🏃",notes:"Gleichmäßiges Tempo"});
-      } else if(trainDays.length === 0 || d === 6) {
-          items.push({id:uid(),type:"rest",startTime:"09:00",notes:"Regeneration"});
-      }
-      
-      if(wDays.includes(d)) {
-          items.push({id:uid(),type:"other",startTime:"10:30",title:"Aktive Erholung: Gehen 🌳"});
-      }
-
-      weekMap[d] = items;
-    });
-
-    // ─── Phase 5: Smart Response ───
-    let txt = "Verstanden! Ich habe die Woche für dich optimiert: 🧠\n\n";
-    if (domain.chest.active) txt += `• Fokus: Brustmuskulatur (${domain.chest.freq}x)\n`;
-    if (domain.legs.neg) txt += "• Beine: Bewusst ausgeschlossen (Regeneration)\n";
-    if (veggiePref) txt += "• Ernährung: Vegetarisch/Vegan ausgewählt\n";
-    if (cardioFrequency > 0) txt += `• Ausdauer: ${cardioFrequency} Einheiten eingeplant\n`;
-    txt += `• Abwechslung: ${recipePool.length > 1 ? recipePool.length + ' verschiedene Gerichte' : 'Deine Favoriten'} integriert.\n`;
-    txt += "\nDer Plan sorgt für ein ausgewogenes Verhältnis von Belastung und Erholung.";
-
-    setResult(weekMap);
-    setHistory(h => [...h, {type:"ai", text:txt}]);
     setLoading(false);
     setPrompt("");
   };
@@ -12785,25 +12593,14 @@ function MagicAssistantModal({currentMonday,data,recipes,user,library,onApply,on
             <div style={{width:36,height:36,borderRadius:10,background:"#A78BFA",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff"}}>{IC.sparkles}</div>
             <div>
               <h3 style={{margin:0,fontSize:17,fontFamily:"'DM Sans',sans-serif",fontWeight:800}}>KI-Planner PRO</h3>
-              <div style={{fontSize:11,color:FitAssistantService.getApiKey()?"#06D6A0":"#A78BFA",fontWeight:700,textTransform:"uppercase"}}>{FitAssistantService.getApiKey()?"Vollversion":"Beta"}</div>
+              <div style={{fontSize:11,color:"#06D6A0",fontWeight:700,textTransform:"uppercase"}}>KI-Coach</div>
             </div>
           </div>
           <div style={{display:"flex",gap:10}}>
-            <button style={{background:"transparent",border:"none",color:"#666",cursor:"pointer",fontSize:20}} onClick={()=>setShowSettings(!showSettings)}>⚙️</button>
             <button style={{background:"transparent",border:"none",color:"#666",cursor:"pointer"}} onClick={onClose}>{IC.x}</button>
           </div>
         </div>
         
-        {showSettings && (
-          <div style={{padding:20,background:"rgba(255,255,255,0.03)",borderBottom:"1px solid rgba(255,255,255,0.06)"}} className="fadeIn">
-            <label style={s.lbl}>Gemini API Key (Google AI Studio)</label>
-            <div style={{display:"flex",gap:10}}>
-              <input style={s.inp} type="password" value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="AIza..."/>
-              <button style={{...s.primaryBtn,padding:"0 18px"}} onClick={saveSettings}>Sichern</button>
-            </div>
-            <p style={{fontSize:11,color:"#666",marginTop:8}}>Kostenlos erhältlich in den <a href="https://aistudio.google.com/app/apikey" target="_blank" style={{color:"#A78BFA"}}>Google AI Studio Settings</a>.</p>
-          </div>
-        )}
         
         {/* Chat / Content */}
         <div style={{flex:1,overflowY:"auto",padding:24,display:"flex",flexDirection:"column",gap:16,minHeight:300}}>
@@ -13429,7 +13226,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(
   let modSrc = '';
   try {
     const list = await (await fetch('/src/manifest.json', { cache: 'no-store' })).json();
-    for (const f of list) modSrc += '\n// ── src/' + f + '\n' + await (await fetch('/src/' + f, { cache: 'no-store' })).text();
+    for (const f of list) modSrc += '\n// ── src/' + f + '\n' + await (await fetch('/src/' + f + '?ffraw', { cache: 'no-store' })).text();
   } catch (e) { console.warn('src/manifest.json nicht geladen:', e); }
   const src = modSrc + '\n' + srcEl.textContent;
   const COMPILE_CACHE = 'ff-compiled';
