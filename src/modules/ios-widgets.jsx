@@ -406,23 +406,26 @@ function IosWidgetsCard({ notify, setWeekPlans }) {
             <div style={{ background: "#22C55E14", border: "1px solid #22C55E30", borderRadius: 12, padding: 12 }}>
               <div style={{ fontWeight: 700, fontSize: 13 }}>4. Dein 2-Wochen-Plan (Training + leichtes Essen)</div>
               <div style={{ fontSize: 12, color: "var(--muted, #9CA3AF)", margin: "4px 0 8px" }}>
-                Trägt deinen Plan (Mo–Fr 09:30/12:30/17:30 + 19:00 Training, Sa 22:00 Laufen, inkl. Zutaten &amp; Mengen) für diese &amp; nächste Woche in den Wochenplan ein → erscheint automatisch im Apple Kalender.
+                Trägt deinen Plan (Mo–Fr 09:30/12:30/17:30 + 19:00 Training, Sa 22:00 Laufen, inkl. Zutaten &amp; Mengen) ab heute für die nächsten 3 Wochen in den Wochenplan ein → erscheint automatisch im Apple Kalender.
               </div>
               <button
                 onClick={() => {
+                  const ymdLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
                   const mon = getMonday(new Date());
-                  const w1 = mon.toISOString().split("T")[0];
-                  const w2 = addDays(mon, 7).toISOString().split("T")[0];
+                  const w1 = ymdLocal(mon);
+                  const w2 = ymdLocal(addDays(mon, 7));
+                  const w3 = ymdLocal(addDays(mon, 14));
                   setWeekPlans((wp) => ({
                     ...wp,
                     [w1]: { ...(wp[w1] || {}), entries: buildMircoTwoWeekEntries() },
                     [w2]: { ...(wp[w2] || {}), entries: buildMircoTwoWeekEntries() },
+                    [w3]: { ...(wp[w3] || {}), entries: buildMircoTwoWeekEntries() },
                   }));
-                  notify?.("📅 2-Wochen-Plan eingetragen! Erscheint automatisch im Kalender.");
+                  notify?.("📅 Plan ab heute für die nächsten 3 Wochen eingetragen! Im Apple Kalender kurz nach unten ziehen zum Aktualisieren.");
                 }}
                 style={{ background: "#16A34A", color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}
               >
-                📅 2-Wochen-Plan jetzt eintragen
+                📅 Plan ab heute (3 Wochen) eintragen
               </button>
             </div>
           )}
@@ -485,23 +488,26 @@ function IosWidgetsCard({ notify, setWeekPlans }) {
             <div style={{ background: "#22C55E14", border: "1px solid #22C55E30", borderRadius: 12, padding: 12 }}>
               <div style={{ fontWeight: 700, fontSize: 13 }}>4. Dein 2-Wochen-Plan (Training + leichtes Essen)</div>
               <div style={{ fontSize: 12, color: "var(--muted, #9CA3AF)", margin: "4px 0 8px" }}>
-                Trägt deinen Plan (Mo–Fr 09:30/12:30/17:30 + 19:00 Training, Sa 22:00 Laufen, inkl. Zutaten &amp; Mengen) für diese &amp; nächste Woche in den Wochenplan ein → erscheint automatisch im Apple Kalender.
+                Trägt deinen Plan (Mo–Fr 09:30/12:30/17:30 + 19:00 Training, Sa 22:00 Laufen, inkl. Zutaten &amp; Mengen) ab heute für die nächsten 3 Wochen in den Wochenplan ein → erscheint automatisch im Apple Kalender.
               </div>
               <button
                 onClick={() => {
+                  const ymdLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
                   const mon = getMonday(new Date());
-                  const w1 = mon.toISOString().split("T")[0];
-                  const w2 = addDays(mon, 7).toISOString().split("T")[0];
+                  const w1 = ymdLocal(mon);
+                  const w2 = ymdLocal(addDays(mon, 7));
+                  const w3 = ymdLocal(addDays(mon, 14));
                   setWeekPlans((wp) => ({
                     ...wp,
                     [w1]: { ...(wp[w1] || {}), entries: buildMircoTwoWeekEntries() },
                     [w2]: { ...(wp[w2] || {}), entries: buildMircoTwoWeekEntries() },
+                    [w3]: { ...(wp[w3] || {}), entries: buildMircoTwoWeekEntries() },
                   }));
-                  notify?.("📅 2-Wochen-Plan eingetragen! Erscheint automatisch im Kalender.");
+                  notify?.("📅 Plan ab heute für die nächsten 3 Wochen eingetragen! Im Apple Kalender kurz nach unten ziehen zum Aktualisieren.");
                 }}
                 style={{ background: "#16A34A", color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}
               >
-                📅 2-Wochen-Plan jetzt eintragen
+                📅 Plan ab heute (3 Wochen) eintragen
               </button>
             </div>
           )}
