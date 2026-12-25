@@ -156,7 +156,7 @@ async function createWidget() {
     return w;
   }
 
-  // Mittleres / Großes Widget – 2 Glas-Karten nebeneinander
+  // Mittleres / Großes Widget – Oben 2 Glas-Karten, unten 3 große gut getrennte Buttons
   const cols = w.addStack();
   cols.layoutHorizontally();
   cols.spacing = 10;
@@ -167,54 +167,51 @@ async function createWidget() {
   left.backgroundColor = glassBg;
   left.borderColor = glassBorder;
   left.borderWidth = 0.75;
-  left.cornerRadius = 14;
-  left.setPadding(10, 11, 10, 11);
+  left.cornerRadius = 12;
+  left.setPadding(8, 10, 8, 10);
   left.url = BASE + "/?open=nutrition";
 
   const kRow = left.addStack();
   kRow.centerAlignContent();
-  addSymbol(kRow, "flame.fill", 12, new Color("#FF9F0A"));
-  kRow.addSpacer(5);
+  addSymbol(kRow, "flame.fill", 11, new Color("#FF9F0A"));
+  kRow.addSpacer(4);
   const kcal = kRow.addText(d.calories + " / " + d.calorieGoal);
   kcal.textColor = Color.white();
-  kcal.font = Font.semiboldSystemFont(13);
-  left.addSpacer(4);
+  kcal.font = Font.semiboldSystemFont(12);
+  kcal.lineLimit = 1;
+  left.addSpacer(3);
   addGlassBar(left, d.calories / (d.calorieGoal || 2500), "#FF9F0A", barW);
-  left.addSpacer(4);
-  const macros = left.addText("P " + d.protein + "g · K " + d.carbs + "g · F " + d.fat + "g");
-  macros.textColor = muted;
-  macros.font = Font.systemFont(9.5);
-  macros.lineLimit = 1;
-  left.addSpacer(9);
+  left.addSpacer(6);
 
   const wRow = left.addStack();
   wRow.centerAlignContent();
-  addSymbol(wRow, "drop.fill", 12, new Color("#0A84FF"));
-  wRow.addSpacer(5);
+  addSymbol(wRow, "drop.fill", 11, new Color("#0A84FF"));
+  wRow.addSpacer(4);
   const wat = wRow.addText(d.waterMl + " / " + d.waterGoal + " ml");
   wat.textColor = new Color("#FFFFFF", 0.92);
   wat.font = Font.mediumSystemFont(11);
   wat.lineLimit = 1;
-  left.addSpacer(4);
+  left.addSpacer(3);
   addGlassBar(left, d.waterMl / (d.waterGoal || 2500), "#0A84FF", barW);
 
-  // Rechts: Plan + Apple-Glass-Buttons
+  // Rechts: Plan
   const right = cols.addStack();
   right.layoutVertically();
   right.backgroundColor = glassBg;
   right.borderColor = glassBorder;
   right.borderWidth = 0.75;
-  right.cornerRadius = 14;
-  right.setPadding(10, 11, 10, 11);
+  right.cornerRadius = 12;
+  right.setPadding(8, 10, 8, 10);
+  right.url = BASE + "/?open=wochenplan";
 
   const pHdr = right.addStack();
   pHdr.centerAlignContent();
-  addSymbol(pHdr, "calendar", 11, muted);
+  addSymbol(pHdr, "calendar", 10, muted);
   pHdr.addSpacer(4);
   const pTxt = pHdr.addText("Heute");
   pTxt.textColor = muted;
-  pTxt.font = Font.semiboldSystemFont(10.5);
-  right.addSpacer(5);
+  pTxt.font = Font.semiboldSystemFont(10);
+  right.addSpacer(4);
 
   if (d.todayPlan && d.todayPlan.length) {
     d.todayPlan.slice(0, 2).forEach((ev) => {
@@ -229,37 +226,37 @@ async function createWidget() {
     empty.textColor = muted;
     empty.font = Font.systemFont(11);
   }
-
   right.addSpacer();
 
-  // Schlichte Glas-Buttons
-  const btns = right.addStack();
+  w.addSpacer(9);
+
+  // Unten: 3 große, gut getrennte Apple-Glass-Buttons über die volle Breite
+  const btns = w.addStack();
   btns.layoutHorizontally();
-  btns.spacing = 6;
+  btns.spacing = 10;
 
-  const foodBtn = btns.addStack();
-  foodBtn.centerAlignContent();
-  foodBtn.backgroundColor = new Color("#FFFFFF", 0.16);
-  foodBtn.borderColor = new Color("#FFFFFF", 0.22);
-  foodBtn.borderWidth = 0.75;
-  foodBtn.cornerRadius = 9;
-  foodBtn.setPadding(5, 8, 5, 8);
-  foodBtn.url = BASE + "/?open=ai-food";
-  addSymbol(foodBtn, "sparkles", 11, Color.white());
-  foodBtn.addSpacer(4);
-  const foodTxt = foodBtn.addText("Essen");
-  foodTxt.textColor = Color.white();
-  foodTxt.font = Font.semiboldSystemFont(11);
+  const makeBtn = (icon, label, iconColor, url, bgAlpha) => {
+    const b = btns.addStack();
+    b.centerAlignContent();
+    b.backgroundColor = new Color("#FFFFFF", bgAlpha);
+    b.borderColor = new Color("#FFFFFF", 0.20);
+    b.borderWidth = 0.75;
+    b.cornerRadius = 11;
+    b.setPadding(7, 10, 7, 10);
+    b.url = url;
+    b.addSpacer();
+    addSymbol(b, icon, 12, iconColor);
+    b.addSpacer(5);
+    const t = b.addText(label);
+    t.textColor = Color.white();
+    t.font = Font.semiboldSystemFont(11.5);
+    t.lineLimit = 1;
+    b.addSpacer();
+  };
 
-  const woBtn = btns.addStack();
-  woBtn.centerAlignContent();
-  woBtn.backgroundColor = new Color("#FFFFFF", 0.10);
-  woBtn.borderColor = new Color("#FFFFFF", 0.16);
-  woBtn.borderWidth = 0.75;
-  woBtn.cornerRadius = 9;
-  woBtn.setPadding(5, 8, 5, 8);
-  woBtn.url = BASE + "/?open=workout";
-  addSymbol(woBtn, "dumbbell.fill", 11, new Color("#FFFFFF", 0.9));
+  makeBtn("sparkles", "Essen", Color.white(), BASE + "/?open=ai-food", 0.16);
+  makeBtn("drop.fill", "+250", new Color("#0A84FF"), BASE + "/?open=add-water", 0.12);
+  makeBtn("dumbbell.fill", "Training", new Color("#FF9F0A"), BASE + "/?open=workout", 0.12);
 
   return w;
 }

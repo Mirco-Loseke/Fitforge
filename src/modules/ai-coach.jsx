@@ -249,9 +249,39 @@ function AssistantSheet({ open, onClose, init, data, user, prs, nutrition, view,
         try { if (j.model) localStorage.setItem("ff_ai_model", j.model); } catch(e) {}
         setMsgs(m => [...m, { role: "assistant", content: j.reply || "…", actions: j.actions }]); runActions(j.actions);
       }
-    } catch(e) { setMsgs(m => [...m, { role: "assistant", content: (e.name === "TimeoutError" || e.name === "AbortError") ? "⏳ Die KI ist gerade stark ausgelastet und hat zu lange gebraucht. Bitte gleich nochmal versuchen." : "⚠️ " + e.message }]); }
+    } catch(e) {
+      const msgText = (e.name === "TimeoutError" || e.name === "AbortError")
+        ? "⏳ Die KI ist gerade stark ausgelastet und hat zu lange gebraucht."
+        : "⚠️ " + e.message;
+      setMsgs(m => [...m, { role: "assistant", content: msgText, retryPayload: { text: raw, task: forcedTask || "food" } }]);
+    }
     setBusy(false);
   };
+
+  const queueForLater = (idx, payload) => {
+    try {
+      const q = JSON.parse(localStorage.getItem("ff_ai_queue") || "[]");
+      q.push({ id: Date.now(), text: payload.text, task: payload.task || "food", createdAt: Date.now() });
+      localStorage.setItem("ff_ai_queue", JSON.stringify(q));
+      setMsgs(m => m.map((x, i) => i === idx ? { ...x, retryPayload: null, queued: true } : x));
+      notify("⏳ Gespeichert! Wird automatisch nachgetragen, sobald die KI frei ist.");
+    } catch (e) {
+      notify("Warteschlange konnte nicht gespeichert werden", "error");
+    }
+  };
+  const dismissRetry = (idx) => {
+    setMsgs(m => m.map((x, i) => i === idx ? { ...x, retryPayload: null } : x));
+  };
+  useEffect(() => {
+    if (!open || busy) return;
+    let q = [];
+    try { q = JSON.parse(localStorage.getItem("ff_ai_queue") || "[]"); } catch (e) { q = []; }
+    if (!q.length) return;
+    const next = q.shift();
+    try { localStorage.setItem("ff_ai_queue", JSON.stringify(q)); } catch (e) {}
+    notify("🔄 Trage gespeicherte Anfrage nach…");
+    send(next.text, next.task || "food");
+  }, [open]);
 
   const toggleMic = () => {
     if (!SR) return notify("Spracheingabe wird von diesem Browser nicht unterstützt – nutze das 🎤 der Tastatur.", "error");
@@ -296,6 +326,15 @@ function AssistantSheet({ open, onClose, init, data, user, prs, nutrition, view,
   const bubble = (m, i) => (
     <div key={i} style={{ alignSelf: m.role === "user" ? "flex-end" : "flex-start", maxWidth: "88%" }}>
       <div style={{ padding: "10px 13px", borderRadius: m.role === "user" ? "16px 16px 4px 16px" : "16px 16px 16px 4px", background: m.role === "user" ? "linear-gradient(135deg,#FF6B35,#FF8C60)" : "rgba(255,255,255,0.06)", color: m.role === "user" ? "#fff" : "#E8E5E0", fontSize: 14, lineHeight: 1.5, wordBreak: "break-word" }}>{m.image && <img src={m.image} alt="" style={{ display: "block", maxWidth: "100%", maxHeight: 200, borderRadius: 10, marginBottom: 6 }} />}{m.role === "assistant" ? <CoachText text={m.content} /> : m.content}</div>
+      {m.retryPayload && (
+        <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button onClick={() => queueForLater(i, m.retryPayload)} style={{ ...s.primaryBtn, padding: "8px 12px", fontSize: 12 }}>⏳ Bei nächster Gelegenheit nachtragen</button>
+          <button onClick={() => dismissRetry(i)} style={{ background: "rgba(255,255,255,0.08)", color: "#ccc", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 10, padding: "8px 12px", fontSize: 12, cursor: "pointer" }}>Abbrechen</button>
+        </div>
+      )}
+      {m.queued && (
+        <div style={{ marginTop: 6, fontSize: 12, color: "#4ADE80" }}>✅ Hinterlegt – wird beim nächsten Öffnen automatisch nachgetragen. Du kannst die App schließen.</div>
+      )}
       {(m.actions||[]).map((a, j) => (a.type === "remember" || a.type === "forget") && (a.fact || a.text) ? <div key={j} style={{ marginTop: 6, display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 12, background: "rgba(76,201,240,0.1)", border: "1px solid rgba(76,201,240,0.25)", fontSize: 11, color: "#4CC9F0", cursor: "pointer" }} onClick={() => setShowMemory(true)}>🧠 {a.type === "remember" ? "Gemerkt" : "Vergessen"}: {a.fact || a.text}</div> : a.type === "chart" && (a.chart || a.labels) ? <FFChart key={j} chart={a.chart || a} /> : a.type === "create_plan" && a.plan ? (
         <div key={j} style={{ marginTop: 8, padding: 12, borderRadius: 14, border: "1px solid rgba(167,139,250,0.3)", background: "rgba(167,139,250,0.08)" }}>
           <div style={{ fontWeight: 800, color: "#F0EDE8", marginBottom: 6 }}>📋 {a.plan.name}</div>

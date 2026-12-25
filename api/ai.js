@@ -66,8 +66,8 @@ async function geminiModelList() {
   // Zuletzt funktionierendes Modell zuerst, die anderen bleiben als Ausweich-Reihenfolge erhalten
   return geminiWorking ? [geminiWorking, ...geminiListCache.filter(m => m !== geminiWorking)] : geminiListCache;
 }
-// Fehler, bei denen ein anderes Modell helfen kann (kein Freikontingent, nicht freigeschaltet, unbekannt)
-const modelUnusable = (e) => [403, 404, 500, 503, 504].includes(e.status) || /high demand|overloaded|unavailable/i.test(e.message || "") || (e.status === 429 && /limit:\s*0|free.?tier|not.*available|quota.*model/i.test(e.message || "")) || (e.status === 400 && /model/i.test(e.message || ""));
+// Fehler, bei denen ein anderes Modell helfen kann (Überlastung, Rate-Limit, kein Freikontingent, nicht freigeschaltet, unbekannt)
+const modelUnusable = (e) => [403, 404, 429, 500, 503, 504].includes(e.status) || /high demand|overloaded|unavailable|rate.?limit|quota/i.test(e.message || "") || (e.status === 400 && /model/i.test(e.message || ""));
 async function callGemini({ system, messages, prefer, onDelta }) {
   let models = await geminiModelList();
   // Von der App gemerktes, zuletzt funktionierendes Modell zuerst (überlebt Neustarts der Server-Instanz)

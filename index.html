@@ -1532,7 +1532,7 @@ function FitForge(){
       const op=qs.get("open");
       if(op){
         window.history.replaceState({},"",window.location.origin+window.location.pathname);
-        if(op==="ai-food"||op==="water"||op==="nutrition")return "nutrition";
+        if(op==="ai-food"||op==="water"||op==="add-water"||op==="nutrition")return "nutrition";
         if(op==="workout")return "log";
         if(op==="wochenplan")return "wochenplan";
         if(op==="widgets")return "profile";
@@ -1551,6 +1551,14 @@ function FitForge(){
       return ()=>clearTimeout(t);
     }
   },[pendingOpen]);
+  const waterDeepLinkDone=useRef(false);
+  useEffect(()=>{
+    if(pendingOpen==="add-water"&&loaded&&!waterDeepLinkDone.current){
+      waterDeepLinkDone.current=true;
+      addWaterToday(250);
+      showToast("💧 +250 ml Wasser eingetragen!");
+    }
+  },[pendingOpen,loaded]);
   const [data,setData]=useState(defaultData);
   const [user,setUser]=useState(defaultUser);
   const [prs,setPrs]=useState(defaultPRs);
