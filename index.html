@@ -2350,18 +2350,7 @@ function FitForge(){
     ...supplementItems
   ];
 
-  useEffect(()=>{
-    if(!loaded || !authUser) return;
-    if(checklist.every(c=>c.done)) return;
-    if(user.checkinEveryLogin){
-      setCheckinModalOpen(true);
-      return;
-    }
-    const lastShown = ls("checkin_last_shown", null);
-    if(lastShown===checklistToday) return;
-    localStorage.setItem("ff_checkin_last_shown", JSON.stringify(checklistToday));
-    setCheckinModalOpen(true);
-  }, [loaded, authUser]);
+  // Tägliches Check-in-Popup deaktiviert (nervt beim direkten Öffnen aus Widgets).
 
   // Öffentliches Profil (userProfiles) automatisch aktuell halten, damit Freunde
   // einen auch finden können, ohne dass man extra im Profil auf Speichern klicken muss.
