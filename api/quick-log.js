@@ -51,18 +51,18 @@ export default async function handler(req, res) {
     const [totalMl, userSnap] = await Promise.all([
       db.runTransaction(async (tx) => {
         const snap = await tx.get(nutRef);
-        const cur = snap.exists ? (snap.data()?.val || {}) : {};
+        const cur = snap.exists ? (snap.data()?.value || {}) : {};
         const day = cur[dateStr] || { calories: 0, protein: 0, carbs: 0, fat: 0, meals: [], waterLog: [] };
         const waterLog = Array.isArray(day.waterLog) ? [...day.waterLog] : [];
         waterLog.push({ id: Date.now(), ml: amount, time: timeStr });
         const nextVal = { ...cur, [dateStr]: { ...day, waterLog } };
-        tx.set(nutRef, { val: nextVal, updatedAt: Date.now() }, { merge: true });
+        tx.set(nutRef, { value: nextVal, updatedAt: Date.now() }, { merge: true });
         return waterLog.reduce((a, w) => a + (Number(w?.ml) || 0), 0);
       }),
       userRef.get(),
     ]);
 
-    const waterGoal = parseInt(userSnap.exists ? userSnap.data()?.val?.waterGoal : 2500, 10) || 2500;
+    const waterGoal = parseInt(userSnap.exists ? userSnap.data()?.value?.waterGoal : 2500, 10) || 2500;
     return res.status(200).json({
       ok: true,
       added: amount,

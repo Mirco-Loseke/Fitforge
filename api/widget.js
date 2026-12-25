@@ -50,10 +50,10 @@ export default async function handler(req, res) {
     ]);
 
     const { dateStr, timeStr, dayIdx, weekKey } = berlinNow();
-    const nutrition = nutSnap.exists ? (nutSnap.data()?.val || {}) : {};
-    const user = userSnap.exists ? (userSnap.data()?.val || {}) : {};
-    const weekPlans = wpSnap.exists ? (wpSnap.data()?.val || {}) : {};
-    const appData = dataSnap.exists ? (dataSnap.data()?.val || {}) : {};
+    const nutrition = nutSnap.exists ? (nutSnap.data()?.value || {}) : {};
+    const user = userSnap.exists ? (userSnap.data()?.value || {}) : {};
+    const weekPlans = wpSnap.exists ? (wpSnap.data()?.value || {}) : {};
+    const appData = dataSnap.exists ? (dataSnap.data()?.value || {}) : {};
     const weightHistory = Array.isArray(appData.weightHistory) ? appData.weightHistory : [];
     const weightLoggedToday = weightHistory.some((w) => w && String(w.date || "").slice(0, 10) === dateStr);
 

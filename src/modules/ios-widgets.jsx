@@ -230,43 +230,35 @@ async function createWidget() {
 
   w.addSpacer(9);
 
-  // Unten: 4 gut getrennte Apple-Glass-Buttons (Essen | +250 | Waage-Icon | Training)
+  // Unten: 4 reine Apple-Glass-Icon-Buttons (Essen | +250 ml | Waage | Training)
   const btns = w.addStack();
   btns.layoutHorizontally();
-  btns.spacing = 8;
+  btns.spacing = 10;
 
-  const makeBtn = (icon, label, iconColor, url, bgAlpha, borderColor) => {
+  const makeBtn = (icon, iconColor, url, bgAlpha, borderColor) => {
     const b = btns.addStack();
     b.centerAlignContent();
     b.backgroundColor = new Color("#FFFFFF", bgAlpha);
     b.borderColor = borderColor || new Color("#FFFFFF", 0.20);
     b.borderWidth = 0.75;
     b.cornerRadius = 11;
-    b.setPadding(7, label ? 8 : 10, 7, label ? 8 : 10);
+    b.setPadding(8, 10, 8, 10);
     b.url = url;
     b.addSpacer();
-    addSymbol(b, icon, label ? 12 : 13, iconColor);
-    if (label) {
-      b.addSpacer(4);
-      const t = b.addText(label);
-      t.textColor = Color.white();
-      t.font = Font.semiboldSystemFont(11);
-      t.lineLimit = 1;
-    }
+    addSymbol(b, icon, 15, iconColor);
     b.addSpacer();
   };
 
-  makeBtn("sparkles", "Essen", Color.white(), BASE + "/?open=ai-food", 0.16);
-  makeBtn("drop.fill", "+250", new Color("#0A84FF"), BASE + "/?open=add-water", 0.12);
+  makeBtn("sparkles", Color.white(), BASE + "/?open=ai-food", 0.16);
+  makeBtn("drop.fill", new Color("#0A84FF"), BASE + "/?open=add-water", 0.12);
   makeBtn(
     "scalemass.fill",
-    "",
     d.weightLoggedToday ? new Color("#30D158") : new Color("#FFD60A"),
     BASE + "/?open=weight",
     d.weightLoggedToday ? 0.10 : 0.16,
     d.weightLoggedToday ? new Color("#30D158", 0.45) : new Color("#FFD60A", 0.55)
   );
-  makeBtn("dumbbell.fill", "Training", new Color("#FF9F0A"), BASE + "/?open=workout", 0.12);
+  makeBtn("dumbbell.fill", new Color("#FF9F0A"), BASE + "/?open=workout", 0.12);
 
   return w;
 }

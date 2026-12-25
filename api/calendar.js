@@ -51,7 +51,7 @@ export default async function handler(req, res) {
 
     const db = getAdmin().firestore();
     const wpSnap = await db.collection("fitforge").doc(`${uid}_weekPlans`).get();
-    const weekPlans = wpSnap.exists ? (wpSnap.data()?.val || {}) : {};
+    const weekPlans = wpSnap.exists ? (wpSnap.data()?.value || {}) : {};
 
     const nowStamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
     const lines = [
