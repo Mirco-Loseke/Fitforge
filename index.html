@@ -1520,10 +1520,24 @@ const COMMON_FOODS=[
 const ls = (k, df) => { try { const r = localStorage.getItem("ff_" + k); const p = r ? JSON.parse(r) : null; return p !== null ? p : df; } catch { return df; } };
 
 function FitForge(){
-  const [view,setView]=useState(()=>{
-    // PWA-App-Shortcut (?shortcut=log|wochenplan|nutrition|challenges) direkt öffnen
+  const [pendingOpen]=useState(()=>{
     try{
-      const sc=new URLSearchParams(window.location.search).get("shortcut");
+      return new URLSearchParams(window.location.search).get("open")||"";
+    }catch(e){return "";}
+  });
+  const [view,setView]=useState(()=>{
+    // PWA-App-Shortcut (?shortcut=log|wochenplan|nutrition|challenges) oder Deep-Link (?open=ai-food|workout|water|wochenplan|nutrition|widgets)
+    try{
+      const qs=new URLSearchParams(window.location.search);
+      const op=qs.get("open");
+      if(op){
+        window.history.replaceState({},"",window.location.origin+window.location.pathname);
+        if(op==="ai-food"||op==="water"||op==="nutrition")return "nutrition";
+        if(op==="workout")return "log";
+        if(op==="wochenplan")return "wochenplan";
+        if(op==="widgets")return "profile";
+      }
+      const sc=qs.get("shortcut");
       if(sc&&["log","wochenplan","nutrition","challenges","history","plans"].includes(sc)){
         window.history.replaceState({},"",window.location.origin+window.location.pathname);
         return sc;
@@ -1531,6 +1545,12 @@ function FitForge(){
     }catch(e){}
     return "dashboard";
   });
+  useEffect(()=>{
+    if(pendingOpen==="ai-food"){
+      const t=setTimeout(()=>{window.ffOpenAI&&window.ffOpenAI({task:"meal"});},450);
+      return ()=>clearTimeout(t);
+    }
+  },[pendingOpen]);
   const [data,setData]=useState(defaultData);
   const [user,setUser]=useState(defaultUser);
   const [prs,setPrs]=useState(defaultPRs);
@@ -3790,6 +3810,7 @@ function FitForge(){
               showToast("Backup-Datei erstellt 💾");
             }catch(e){showToast("Export fehlgeschlagen: "+e.message,"error");}
           }} latestWeight={(()=>{const lw=[...(data.weightHistory||[])].sort((a,b)=>b.date.localeCompare(a.date))[0];return lw?.value||parseFloat(user.weight)||null;})()}/>}
+          {view==="profile"&&<IosWidgetsCard notify={showToast}/>}
         </div>
       </main>
       <AssistantSheet open={aiOpen} onClose={()=>setAiOpen(false)} init={aiInit} data={data} user={user} prs={prs} nutrition={nutrition} view={view} health={health} library={library} activeWorkout={activeWorkout} challenges={challenges} weekPlans={weekPlans} notify={showToast} isMobile={isMobile}

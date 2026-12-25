@@ -25,5 +25,6 @@
   "modules/history.jsx",
   "modules/modals.jsx",
   "modules/social-challenges.jsx",
-  "modules/log-workout.jsx"
+  "modules/log-workout.jsx",
+  "modules/ios-widgets.jsx"
 ]
