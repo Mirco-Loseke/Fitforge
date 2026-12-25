@@ -62,7 +62,7 @@ async function createWidget() {
   }
 
   const isSmall = config.widgetFamily === "small";
-  const barW = isSmall ? 122 : 136;
+  const barW = isSmall ? 108 : 112;
   const muted = new Color("#FFFFFF", 0.55);
   const glassBg = new Color("#FFFFFF", 0.08);
   const glassBorder = new Color("#FFFFFF", 0.14);
@@ -132,11 +132,12 @@ async function createWidget() {
   kcal.textColor = Color.white();
   kcal.font = Font.semiboldSystemFont(13);
   left.addSpacer(4);
-  addGlassBar(left, d.calories / (d.calorieGoal || 2500), "#FF9F0A", barW - 14);
+  addGlassBar(left, d.calories / (d.calorieGoal || 2500), "#FF9F0A", barW);
   left.addSpacer(4);
   const macros = left.addText("P " + d.protein + "g · K " + d.carbs + "g · F " + d.fat + "g");
   macros.textColor = muted;
   macros.font = Font.systemFont(9.5);
+  macros.lineLimit = 1;
   left.addSpacer(9);
 
   const wRow = left.addStack();
@@ -145,9 +146,10 @@ async function createWidget() {
   wRow.addSpacer(5);
   const wat = wRow.addText(d.waterMl + " / " + d.waterGoal + " ml");
   wat.textColor = new Color("#FFFFFF", 0.92);
-  wat.font = Font.mediumSystemFont(11.5);
+  wat.font = Font.mediumSystemFont(11);
+  wat.lineLimit = 1;
   left.addSpacer(4);
-  addGlassBar(left, d.waterMl / (d.waterGoal || 2500), "#0A84FF", barW - 14);
+  addGlassBar(left, d.waterMl / (d.waterGoal || 2500), "#0A84FF", barW);
 
   // Rechts: Plan + Apple-Glass-Buttons
   const right = cols.addStack();
