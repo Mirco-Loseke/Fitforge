@@ -249,12 +249,12 @@ async function createWidget() {
     b.addSpacer();
   };
 
-  makeBtn("sparkles", Color.white(), BASE + "/?open=ai-food", 0.16);
-  makeBtn("drop.fill", new Color("#0A84FF"), BASE + "/?open=add-water", 0.12);
+  makeBtn("sparkles", Color.white(), "shortcuts://run-shortcut?name=FitForge%20Essen", 0.16);
+  makeBtn("drop.fill", new Color("#0A84FF"), "shortcuts://run-shortcut?name=FitForge%20Wasser", 0.12);
   makeBtn(
     "scalemass.fill",
     d.weightLoggedToday ? new Color("#30D158") : new Color("#FFD60A"),
-    BASE + "/?open=weight",
+    "shortcuts://run-shortcut?name=FitForge%20Gewicht",
     d.weightLoggedToday ? 0.10 : 0.16,
     d.weightLoggedToday ? new Color("#30D158", 0.45) : new Color("#FFD60A", 0.55)
   );
@@ -354,6 +354,8 @@ function IosWidgetsCard({ notify, setWeekPlans }) {
   const calendarHttpsUrl = token ? `${origin}/api/calendar?token=${encodeURIComponent(token)}` : "";
   const calendarWebcalUrl = token ? `webcal://${host}/api/calendar?token=${encodeURIComponent(token)}` : "";
   const waterQuickUrl = token ? `${origin}/api/quick-log?token=${encodeURIComponent(token)}&type=water&amount=250` : "";
+  const weightQuickUrl = token ? `${origin}/api/quick-log?token=${encodeURIComponent(token)}&type=weight&kg=` : "";
+  const foodQuickUrl = token ? `${origin}/api/quick-log?token=${encodeURIComponent(token)}&type=food&text=` : "";
   const scriptableCode = token ? buildFitForgeScriptableCode(token, origin) : "";
 
   return (
@@ -462,18 +464,32 @@ function IosWidgetsCard({ notify, setWeekPlans }) {
             </div>
           </div>
 
-          {/* 3. Kurzbefehl Wasser */}
+          {/* 3. Kurzbefehle (ohne Browser!) */}
           <div style={{ background: "#38BDF814", border: "1px solid #38BDF830", borderRadius: 12, padding: 12 }}>
-            <div style={{ fontWeight: 700, fontSize: 13 }}>3. Kurzbefehl „💧 +250 ml Wasser“ (1 Tipp ohne App-Start)</div>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>3. Kurzbefehle (ohne Browser &amp; ohne Login!)</div>
             <div style={{ fontSize: 12, color: "var(--muted, #9CA3AF)", margin: "4px 0 8px" }}>
-              Diesen Link in der Apple-App <b>Kurzbefehle</b> mit der Aktion „Inhalte von URL abrufen“ aufrufen.
+              Exakte Namen in der Apple-App <b>Kurzbefehle</b> vergeben, dann starten die Icons im Widget sie direkt ohne Safari:
             </div>
-            <button
-              onClick={() => copyText(waterQuickUrl, "Wasser-Kurzbefehl-Link")}
-              style={{ background: "#0284C7", color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}
-            >
-              📋 Wasser-Link kopieren (+250 ml)
-            </button>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                onClick={() => copyText(waterQuickUrl, "FitForge Wasser Link")}
+                style={{ background: "#0284C7", color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}
+              >
+                💧 FitForge Wasser
+              </button>
+              <button
+                onClick={() => copyText(weightQuickUrl, "FitForge Gewicht Link")}
+                style={{ background: "#CA8A04", color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}
+              >
+                ⚖️ FitForge Gewicht
+              </button>
+              <button
+                onClick={() => copyText(foodQuickUrl, "FitForge Essen Link")}
+                style={{ background: "#7C3AED", color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}
+              >
+                ✨ FitForge Essen
+              </button>
+            </div>
           </div>
           {/* 4. 2-Wochen-Plan 1-Klick Import */}
           {setWeekPlans && (
