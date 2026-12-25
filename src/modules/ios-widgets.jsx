@@ -230,32 +230,42 @@ async function createWidget() {
 
   w.addSpacer(9);
 
-  // Unten: 3 große, gut getrennte Apple-Glass-Buttons über die volle Breite
+  // Unten: 4 gut getrennte Apple-Glass-Buttons (Essen | +250 | Waage-Icon | Training)
   const btns = w.addStack();
   btns.layoutHorizontally();
-  btns.spacing = 10;
+  btns.spacing = 8;
 
-  const makeBtn = (icon, label, iconColor, url, bgAlpha) => {
+  const makeBtn = (icon, label, iconColor, url, bgAlpha, borderColor) => {
     const b = btns.addStack();
     b.centerAlignContent();
     b.backgroundColor = new Color("#FFFFFF", bgAlpha);
-    b.borderColor = new Color("#FFFFFF", 0.20);
+    b.borderColor = borderColor || new Color("#FFFFFF", 0.20);
     b.borderWidth = 0.75;
     b.cornerRadius = 11;
-    b.setPadding(7, 10, 7, 10);
+    b.setPadding(7, label ? 8 : 10, 7, label ? 8 : 10);
     b.url = url;
     b.addSpacer();
-    addSymbol(b, icon, 12, iconColor);
-    b.addSpacer(5);
-    const t = b.addText(label);
-    t.textColor = Color.white();
-    t.font = Font.semiboldSystemFont(11.5);
-    t.lineLimit = 1;
+    addSymbol(b, icon, label ? 12 : 13, iconColor);
+    if (label) {
+      b.addSpacer(4);
+      const t = b.addText(label);
+      t.textColor = Color.white();
+      t.font = Font.semiboldSystemFont(11);
+      t.lineLimit = 1;
+    }
     b.addSpacer();
   };
 
   makeBtn("sparkles", "Essen", Color.white(), BASE + "/?open=ai-food", 0.16);
   makeBtn("drop.fill", "+250", new Color("#0A84FF"), BASE + "/?open=add-water", 0.12);
+  makeBtn(
+    "scalemass.fill",
+    "",
+    d.weightLoggedToday ? new Color("#30D158") : new Color("#FFD60A"),
+    BASE + "/?open=weight",
+    d.weightLoggedToday ? 0.10 : 0.16,
+    d.weightLoggedToday ? new Color("#30D158", 0.45) : new Color("#FFD60A", 0.55)
+  );
   makeBtn("dumbbell.fill", "Training", new Color("#FF9F0A"), BASE + "/?open=workout", 0.12);
 
   return w;
@@ -270,7 +280,48 @@ if (config.runsInWidget) {
 Script.complete();`;
 }
 
-function IosWidgetsCard({ notify }) {
+function buildMircoTwoWeekEntries() {
+  const mk = (type, startTime, endTime, title, notes) => ({
+    id: "ff2w_" + Math.random().toString(36).slice(2, 9),
+    type,
+    startTime,
+    endTime,
+    title,
+    notes,
+  });
+  const dinners = [
+    ["Abendessen: Hähnchen & Reis", "150 g Hähnchenbrust, 60 g Reis (roh), etwas Gemüse oder Brühe (~430 kcal, 38 g Eiweiß)"],
+    ["Abendessen: Nudeln & Hähnchen", "70 g Nudeln (roh), 120 g Hähnchen/Putenhack, 150 ml Tomatensoße (~460 kcal, 34 g Eiweiß)"],
+    ["Abendessen: Klare Brühe & Hähnchen", "400 ml Hühner-/Gemüsebrühe + 150 g Hähnchenstreifen (~240 kcal, 34 g Eiweiß)"],
+    ["Abendessen: Hähnchen & Reis", "150 g Hähnchenbrust, 60 g Reis (roh), etwas Brühe (~430 kcal, 38 g Eiweiß)"],
+    ["Abendessen: Protein-Shake / Leicht", "30 g Proteinpulver + 300 ml Wasser/Milch oder 200 g Skyr (~180 kcal, 26 g Eiweiß)"],
+  ];
+  const entries = {};
+  for (let d = 0; d < 5; d++) {
+    entries[d] = [
+      mk("meal", "09:30", "09:45", "Frühstück: Joghurt", "150–200 g Naturjoghurt oder Skyr + 1 großes Glas Wasser (300 ml)"),
+      mk("meal", "12:30", "13:00", "Mittag: Apfel & Joghurt", "1 Apfel + optional 150 g Joghurt + 500 ml Wasser"),
+      mk("meal", "17:30", "18:00", dinners[d][0], dinners[d][1]),
+    ];
+  }
+  entries[0].push(mk("training", "19:00", "19:50", "Ergometer + Kurzhanteln (OK)", "30 Min Ergometer + 4 Übungen: KH-Bankdrücken 3×10, KH-Rudern 3×10, Schulterdrücken 3×10, Bizeps-Curls 3×12"));
+  entries[1].push(mk("training", "19:00", "19:30", "30 Min Ergometer", "30 Min lockeres bis mittleres Tempo auf dem Rad + 500 ml Wasser"));
+  entries[2].push(mk("rest", "19:00", "19:30", "Ruhetag", "Erholung, viel trinken (2,5–3 l Wasser/Tee)"));
+  entries[3].push(mk("training", "19:00", "19:50", "Ergometer + Kurzhanteln (GK)", "30 Min Ergometer + 4 Übungen: KH-Kniebeugen 3×12, KH-Rudern 3×10, Bankdrücken 3×10, Trizeps-Drücken 3×12"));
+  entries[4].push(mk("rest", "19:00", "19:30", "Ruhetag", "Erholung, viel trinken"));
+  entries[5] = [
+    mk("meal", "11:30", "12:00", "1. Mahlzeit: Shake / Joghurt", "30 g Protein-Shake (300 ml Wasser/Milch) oder 200 g Joghurt mit 1 Apfel"),
+    mk("meal", "17:30", "18:00", "2. Mahlzeit: Fleisch & Reis/Nudeln", "150 g Hähnchen/Pute + 60 g Reis oder 70 g Nudeln + etwas Soße/Brühe"),
+    mk("training", "22:00", "22:30", "Abend-Lauf (locker)", "20–30 Min entspannt alleine laufen, lockeres Tempo"),
+  ];
+  entries[6] = [
+    mk("meal", "11:30", "12:00", "1. Mahlzeit: Joghurt & Apfel", "200 g Joghurt/Skyr + 1 Apfel + 500 ml Wasser"),
+    mk("meal", "17:30", "18:00", "2. Mahlzeit: Leichtes Abendessen", "150 g Hähnchen + Reis/Nudeln oder klare Brühe mit Hähnchen"),
+  ];
+  return entries;
+}
+
+function IosWidgetsCard({ notify, setWeekPlans }) {
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -350,6 +401,31 @@ function IosWidgetsCard({ notify }) {
       {error && (
         <div style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#EF444418", color: "#F87171", fontSize: 12 }}>
           {error}
+          {/* 4. 2-Wochen-Plan 1-Klick Import */}
+          {setWeekPlans && (
+            <div style={{ background: "#22C55E14", border: "1px solid #22C55E30", borderRadius: 12, padding: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 13 }}>4. Dein 2-Wochen-Plan (Training + leichtes Essen)</div>
+              <div style={{ fontSize: 12, color: "var(--muted, #9CA3AF)", margin: "4px 0 8px" }}>
+                Trägt deinen Plan (Mo–Fr 09:30/12:30/17:30 + 19:00 Training, Sa 22:00 Laufen, inkl. Zutaten &amp; Mengen) für diese &amp; nächste Woche in den Wochenplan ein → erscheint automatisch im Apple Kalender.
+              </div>
+              <button
+                onClick={() => {
+                  const mon = getMonday(new Date());
+                  const w1 = mon.toISOString().split("T")[0];
+                  const w2 = addDays(mon, 7).toISOString().split("T")[0];
+                  setWeekPlans((wp) => ({
+                    ...wp,
+                    [w1]: { ...(wp[w1] || {}), entries: buildMircoTwoWeekEntries() },
+                    [w2]: { ...(wp[w2] || {}), entries: buildMircoTwoWeekEntries() },
+                  }));
+                  notify?.("📅 2-Wochen-Plan eingetragen! Erscheint automatisch im Kalender.");
+                }}
+                style={{ background: "#16A34A", color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}
+              >
+                📅 2-Wochen-Plan jetzt eintragen
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -404,6 +480,31 @@ function IosWidgetsCard({ notify }) {
               📋 Wasser-Link kopieren (+250 ml)
             </button>
           </div>
+          {/* 4. 2-Wochen-Plan 1-Klick Import */}
+          {setWeekPlans && (
+            <div style={{ background: "#22C55E14", border: "1px solid #22C55E30", borderRadius: 12, padding: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 13 }}>4. Dein 2-Wochen-Plan (Training + leichtes Essen)</div>
+              <div style={{ fontSize: 12, color: "var(--muted, #9CA3AF)", margin: "4px 0 8px" }}>
+                Trägt deinen Plan (Mo–Fr 09:30/12:30/17:30 + 19:00 Training, Sa 22:00 Laufen, inkl. Zutaten &amp; Mengen) für diese &amp; nächste Woche in den Wochenplan ein → erscheint automatisch im Apple Kalender.
+              </div>
+              <button
+                onClick={() => {
+                  const mon = getMonday(new Date());
+                  const w1 = mon.toISOString().split("T")[0];
+                  const w2 = addDays(mon, 7).toISOString().split("T")[0];
+                  setWeekPlans((wp) => ({
+                    ...wp,
+                    [w1]: { ...(wp[w1] || {}), entries: buildMircoTwoWeekEntries() },
+                    [w2]: { ...(wp[w2] || {}), entries: buildMircoTwoWeekEntries() },
+                  }));
+                  notify?.("📅 2-Wochen-Plan eingetragen! Erscheint automatisch im Kalender.");
+                }}
+                style={{ background: "#16A34A", color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}
+              >
+                📅 2-Wochen-Plan jetzt eintragen
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

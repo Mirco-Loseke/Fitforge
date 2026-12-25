@@ -1533,6 +1533,7 @@ function FitForge(){
       if(op){
         window.history.replaceState({},"",window.location.origin+window.location.pathname);
         if(op==="ai-food"||op==="water"||op==="add-water"||op==="nutrition")return "nutrition";
+        if(op==="weight")return "fortschritt";
         if(op==="workout")return "log";
         if(op==="wochenplan")return "wochenplan";
         if(op==="widgets")return "profile";
@@ -1548,6 +1549,10 @@ function FitForge(){
   useEffect(()=>{
     if(pendingOpen==="ai-food"){
       const t=setTimeout(()=>{window.ffOpenAI&&window.ffOpenAI({task:"meal"});},450);
+      return ()=>clearTimeout(t);
+    }
+    if(pendingOpen==="weight"){
+      const t=setTimeout(()=>{setAutoOpenAdd("fortschritt");},300);
       return ()=>clearTimeout(t);
     }
   },[pendingOpen]);
@@ -3818,7 +3823,7 @@ function FitForge(){
               showToast("Backup-Datei erstellt 💾");
             }catch(e){showToast("Export fehlgeschlagen: "+e.message,"error");}
           }} latestWeight={(()=>{const lw=[...(data.weightHistory||[])].sort((a,b)=>b.date.localeCompare(a.date))[0];return lw?.value||parseFloat(user.weight)||null;})()}/>}
-          {view==="profile"&&<IosWidgetsCard notify={showToast}/>}
+          {view==="profile"&&<IosWidgetsCard notify={showToast} setWeekPlans={setWeekPlans}/>}
         </div>
       </main>
       <AssistantSheet open={aiOpen} onClose={()=>setAiOpen(false)} init={aiInit} data={data} user={user} prs={prs} nutrition={nutrition} view={view} health={health} library={library} activeWorkout={activeWorkout} challenges={challenges} weekPlans={weekPlans} notify={showToast} isMobile={isMobile}
