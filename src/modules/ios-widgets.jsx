@@ -3,7 +3,7 @@
 
 function buildFitForgeScriptableCode(token, origin) {
   const base = origin || "https://fitforge-webapp.vercel.app";
-  return `// FitForge Live-Widget für iPhone & iPad (Scriptable)
+  return `// FitForge Widget – Apple Glass Design (SF Symbols)
 const TOKEN = ${JSON.stringify(token)};
 const BASE = ${JSON.stringify(base)};
 
@@ -13,26 +13,37 @@ async function loadData() {
   return await req.loadJSON();
 }
 
-function addBar(parent, pct, colorHex, width) {
+function addSymbol(stack, name, size, color) {
+  const sf = SFSymbol.named(name);
+  sf.applyFont(Font.mediumSystemFont(size));
+  const img = stack.addImage(sf.image);
+  img.imageSize = new Size(size, size);
+  img.tintColor = color;
+  return img;
+}
+
+function addGlassBar(parent, pct, colorHex, width) {
   const bg = parent.addStack();
-  bg.size = new Size(width, 6);
-  bg.backgroundColor = new Color("#262936");
-  bg.cornerRadius = 3;
+  bg.size = new Size(width, 5);
+  bg.backgroundColor = new Color("#FFFFFF", 0.12);
+  bg.cornerRadius = 2.5;
   const fillW = Math.max(4, Math.min(width, Math.round(width * Math.min(1, Math.max(0, pct)))));
   const fill = bg.addStack();
-  fill.size = new Size(fillW, 6);
+  fill.size = new Size(fillW, 5);
   fill.backgroundColor = new Color(colorHex);
-  fill.cornerRadius = 3;
+  fill.cornerRadius = 2.5;
   bg.addSpacer();
 }
 
 async function createWidget() {
   const w = new ListWidget();
   const grad = new LinearGradient();
-  grad.colors = [new Color("#11131a"), new Color("#191d2b")];
-  grad.locations = [0, 1];
+  grad.colors = [new Color("#141720"), new Color("#1D2230"), new Color("#12151D")];
+  grad.locations = [0, 0.55, 1];
+  grad.startPoint = new Point(0, 0);
+  grad.endPoint = new Point(1, 1);
   w.backgroundGradient = grad;
-  w.setPadding(12, 14, 12, 14);
+  w.setPadding(14, 15, 14, 15);
   w.url = BASE + "/?open=ai-food";
 
   let d;
@@ -40,126 +51,166 @@ async function createWidget() {
     d = await loadData();
     if (!d || !d.ok) throw new Error(d?.error || "Keine Daten");
   } catch (e) {
-    const t = w.addText("FitForge Widget");
+    const t = w.addText("FitForge");
     t.textColor = Color.white();
-    t.font = Font.boldSystemFont(14);
+    t.font = Font.semiboldSystemFont(14);
     w.addSpacer(4);
-    const err = w.addText("Fehler: " + e.message);
-    err.textColor = new Color("#FF6B6B");
+    const err = w.addText(e.message);
+    err.textColor = new Color("#FF453A");
     err.font = Font.systemFont(11);
     return w;
   }
 
   const isSmall = config.widgetFamily === "small";
-  const barW = isSmall ? 120 : 140;
+  const barW = isSmall ? 122 : 136;
+  const muted = new Color("#FFFFFF", 0.55);
+  const glassBg = new Color("#FFFFFF", 0.08);
+  const glassBorder = new Color("#FFFFFF", 0.14);
 
   // Kopfzeile
   const head = w.addStack();
   head.centerAlignContent();
-  const title = head.addText("⚡ FITFORGE");
-  title.textColor = new Color("#FF6B35");
-  title.font = Font.boldSystemFont(11);
+  const title = head.addText("FitForge");
+  title.textColor = new Color("#FFFFFF", 0.9);
+  title.font = Font.semiboldSystemFont(12);
   head.addSpacer();
   const timeTxt = head.addText(d.time || "");
-  timeTxt.textColor = new Color("#8E95A8");
-  timeTxt.font = Font.systemFont(10);
-  w.addSpacer(8);
+  timeTxt.textColor = muted;
+  timeTxt.font = Font.mediumSystemFont(10);
+  w.addSpacer(10);
 
   if (isSmall) {
-    const kcal = w.addText(d.calories + " / " + d.calorieGoal + " kcal");
+    const kRow = w.addStack();
+    kRow.centerAlignContent();
+    addSymbol(kRow, "flame.fill", 12, new Color("#FF9F0A"));
+    kRow.addSpacer(5);
+    const kcal = kRow.addText(d.calories + " / " + d.calorieGoal);
     kcal.textColor = Color.white();
-    kcal.font = Font.boldSystemFont(14);
-    w.addSpacer(3);
-    addBar(w, d.calories / (d.calorieGoal || 2500), "#FF6B35", barW);
-    w.addSpacer(6);
+    kcal.font = Font.semiboldSystemFont(13);
+    w.addSpacer(4);
+    addGlassBar(w, d.calories / (d.calorieGoal || 2500), "#FF9F0A", barW);
+    w.addSpacer(8);
 
-    const wat = w.addText("💧 " + d.waterMl + " / " + d.waterGoal + " ml");
-    wat.textColor = new Color("#38BDF8");
-    wat.font = Font.semiboldSystemFont(12);
-    w.addSpacer(3);
-    addBar(w, d.waterMl / (d.waterGoal || 2500), "#38BDF8", barW);
-    w.addSpacer(6);
+    const wRow = w.addStack();
+    wRow.centerAlignContent();
+    addSymbol(wRow, "drop.fill", 12, new Color("#0A84FF"));
+    wRow.addSpacer(5);
+    const wat = wRow.addText(d.waterMl + " ml");
+    wat.textColor = new Color("#FFFFFF", 0.9);
+    wat.font = Font.mediumSystemFont(12);
+    w.addSpacer(4);
+    addGlassBar(w, d.waterMl / (d.waterGoal || 2500), "#0A84FF", barW);
+    w.addSpacer(8);
 
-    const hint = w.addText(d.nextEvent ? ("📅 " + (d.nextEvent.startTime || "") + " " + d.nextEvent.title) : "🍽️ Tippen: KI-Essen");
-    hint.textColor = new Color("#A3ACB9");
+    const hint = w.addText(d.nextEvent ? ((d.nextEvent.startTime ? d.nextEvent.startTime + " · " : "") + d.nextEvent.title) : "Tippen für KI-Essen");
+    hint.textColor = muted;
     hint.font = Font.systemFont(10);
     hint.lineLimit = 1;
     return w;
   }
 
-  // Mittleres / Großes Widget: 2 Spalten (Links Ernährung+Wasser, Rechts Plan+Buttons)
+  // Mittleres / Großes Widget – 2 Glas-Karten nebeneinander
   const cols = w.addStack();
   cols.layoutHorizontally();
+  cols.spacing = 10;
 
+  // Links: Ernährung & Wasser
   const left = cols.addStack();
   left.layoutVertically();
+  left.backgroundColor = glassBg;
+  left.borderColor = glassBorder;
+  left.borderWidth = 0.75;
+  left.cornerRadius = 14;
+  left.setPadding(10, 11, 10, 11);
   left.url = BASE + "/?open=nutrition";
 
-  const kcal = left.addText("🔥 " + d.calories + " / " + d.calorieGoal);
+  const kRow = left.addStack();
+  kRow.centerAlignContent();
+  addSymbol(kRow, "flame.fill", 12, new Color("#FF9F0A"));
+  kRow.addSpacer(5);
+  const kcal = kRow.addText(d.calories + " / " + d.calorieGoal);
   kcal.textColor = Color.white();
-  kcal.font = Font.boldSystemFont(14);
-  left.addSpacer(3);
-  addBar(left, d.calories / (d.calorieGoal || 2500), "#FF6B35", barW);
-  left.addSpacer(3);
+  kcal.font = Font.semiboldSystemFont(13);
+  left.addSpacer(4);
+  addGlassBar(left, d.calories / (d.calorieGoal || 2500), "#FF9F0A", barW - 14);
+  left.addSpacer(4);
   const macros = left.addText("P " + d.protein + "g · K " + d.carbs + "g · F " + d.fat + "g");
-  macros.textColor = new Color("#9CA3AF");
-  macros.font = Font.systemFont(10);
-  left.addSpacer(8);
+  macros.textColor = muted;
+  macros.font = Font.systemFont(9.5);
+  left.addSpacer(9);
 
-  const wat = left.addText("💧 " + d.waterMl + " / " + d.waterGoal + " ml");
-  wat.textColor = new Color("#38BDF8");
-  wat.font = Font.semiboldSystemFont(12);
-  left.addSpacer(3);
-  addBar(left, d.waterMl / (d.waterGoal || 2500), "#38BDF8", barW);
+  const wRow = left.addStack();
+  wRow.centerAlignContent();
+  addSymbol(wRow, "drop.fill", 12, new Color("#0A84FF"));
+  wRow.addSpacer(5);
+  const wat = wRow.addText(d.waterMl + " / " + d.waterGoal + " ml");
+  wat.textColor = new Color("#FFFFFF", 0.92);
+  wat.font = Font.mediumSystemFont(11.5);
+  left.addSpacer(4);
+  addGlassBar(left, d.waterMl / (d.waterGoal || 2500), "#0A84FF", barW - 14);
 
-  cols.addSpacer(14);
-
+  // Rechts: Plan + Apple-Glass-Buttons
   const right = cols.addStack();
   right.layoutVertically();
+  right.backgroundColor = glassBg;
+  right.borderColor = glassBorder;
+  right.borderWidth = 0.75;
+  right.cornerRadius = 14;
+  right.setPadding(10, 11, 10, 11);
 
-  const planHdr = right.addText("📅 HEUTE");
-  planHdr.textColor = new Color("#9CA3AF");
-  planHdr.font = Font.boldSystemFont(10);
-  right.addSpacer(4);
+  const pHdr = right.addStack();
+  pHdr.centerAlignContent();
+  addSymbol(pHdr, "calendar", 11, muted);
+  pHdr.addSpacer(4);
+  const pTxt = pHdr.addText("Heute");
+  pTxt.textColor = muted;
+  pTxt.font = Font.semiboldSystemFont(10.5);
+  right.addSpacer(5);
 
   if (d.todayPlan && d.todayPlan.length) {
     d.todayPlan.slice(0, 2).forEach((ev) => {
       const row = right.addText((ev.startTime ? ev.startTime + " " : "") + ev.title);
-      row.textColor = Color.white();
+      row.textColor = new Color("#FFFFFF", 0.92);
       row.font = Font.systemFont(11);
       row.lineLimit = 1;
       right.addSpacer(2);
     });
   } else {
-    const empty = right.addText("Kein Termin im Plan");
-    empty.textColor = new Color("#6B7280");
+    const empty = right.addText("Kein Termin");
+    empty.textColor = muted;
     empty.font = Font.systemFont(11);
   }
 
   right.addSpacer();
 
-  // Direkt-Buttons
+  // Schlichte Glas-Buttons
   const btns = right.addStack();
   btns.layoutHorizontally();
   btns.spacing = 6;
 
   const foodBtn = btns.addStack();
-  foodBtn.backgroundColor = new Color("#FF6B35");
-  foodBtn.cornerRadius = 8;
+  foodBtn.centerAlignContent();
+  foodBtn.backgroundColor = new Color("#FFFFFF", 0.16);
+  foodBtn.borderColor = new Color("#FFFFFF", 0.22);
+  foodBtn.borderWidth = 0.75;
+  foodBtn.cornerRadius = 9;
   foodBtn.setPadding(5, 8, 5, 8);
   foodBtn.url = BASE + "/?open=ai-food";
-  const foodTxt = foodBtn.addText("🍽️ +KI");
+  addSymbol(foodBtn, "sparkles", 11, Color.white());
+  foodBtn.addSpacer(4);
+  const foodTxt = foodBtn.addText("Essen");
   foodTxt.textColor = Color.white();
-  foodTxt.font = Font.boldSystemFont(11);
+  foodTxt.font = Font.semiboldSystemFont(11);
 
   const woBtn = btns.addStack();
-  woBtn.backgroundColor = new Color("#2563EB");
-  woBtn.cornerRadius = 8;
+  woBtn.centerAlignContent();
+  woBtn.backgroundColor = new Color("#FFFFFF", 0.10);
+  woBtn.borderColor = new Color("#FFFFFF", 0.16);
+  woBtn.borderWidth = 0.75;
+  woBtn.cornerRadius = 9;
   woBtn.setPadding(5, 8, 5, 8);
   woBtn.url = BASE + "/?open=workout";
-  const woTxt = woBtn.addText("🏋️");
-  woTxt.textColor = Color.white();
-  woTxt.font = Font.boldSystemFont(11);
+  addSymbol(woBtn, "dumbbell.fill", 11, new Color("#FFFFFF", 0.9));
 
   return w;
 }
