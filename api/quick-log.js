@@ -139,10 +139,11 @@ export default async function handler(req, res) {
 
     // ── 2. GEWICHT ──
     if (type === "weight") {
-      const rawKg = String(req.query?.kg || req.body?.kg || "").replace(",", ".").trim();
-      const kg = parseFloat(rawKg);
+      const rawKg = String(req.query?.kg || req.body?.kg || "").trim();
+      const m = rawKg.replace(",", ".").match(/(\d+(?:\.\d+)?)/);
+      const kg = m ? parseFloat(m[1]) : NaN;
       if (!kg || kg < 30 || kg > 250) {
-        return res.status(400).json({ error: "Bitte gültiges Gewicht in kg angeben (z. B. 82,5)" });
+        return res.status(400).json({ error: `Bitte gültiges Gewicht in kg angeben (erhalten: "${rawKg || "leer"}")` });
       }
       const rounded = Math.round(kg * 10) / 10;
       const dataRef = db.collection("fitforge").doc(`${uid}_data`);
