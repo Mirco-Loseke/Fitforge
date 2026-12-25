@@ -1546,24 +1546,6 @@ function FitForge(){
     }catch(e){}
     return "dashboard";
   });
-  useEffect(()=>{
-    if(pendingOpen==="ai-food"){
-      const t=setTimeout(()=>{window.ffOpenAI&&window.ffOpenAI({task:"meal"});},450);
-      return ()=>clearTimeout(t);
-    }
-    if(pendingOpen==="weight"){
-      const t=setTimeout(()=>{setAutoOpenAdd("fortschritt");},300);
-      return ()=>clearTimeout(t);
-    }
-  },[pendingOpen]);
-  const waterDeepLinkDone=useRef(false);
-  useEffect(()=>{
-    if(pendingOpen==="add-water"&&loaded&&!waterDeepLinkDone.current){
-      waterDeepLinkDone.current=true;
-      addWaterToday(250);
-      showToast("💧 +250 ml Wasser eingetragen!");
-    }
-  },[pendingOpen,loaded]);
   const [data,setData]=useState(defaultData);
   const [user,setUser]=useState(defaultUser);
   const [prs,setPrs]=useState(defaultPRs);
@@ -2282,6 +2264,24 @@ function FitForge(){
       return {...n, [checklistToday]: {...d, waterLog:[...(d.waterLog||[]), {id:Date.now(), ml, time:new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}]}};
     });
   };
+  useEffect(()=>{
+    if(pendingOpen==="ai-food"){
+      const t=setTimeout(()=>{window.ffOpenAI&&window.ffOpenAI({task:"meal"});},450);
+      return ()=>clearTimeout(t);
+    }
+    if(pendingOpen==="weight"){
+      const t=setTimeout(()=>{setAutoOpenAdd("fortschritt");},300);
+      return ()=>clearTimeout(t);
+    }
+  },[pendingOpen]);
+  const waterDeepLinkDone=useRef(false);
+  useEffect(()=>{
+    if(pendingOpen==="add-water"&&loaded&&!waterDeepLinkDone.current){
+      waterDeepLinkDone.current=true;
+      addWaterToday(250);
+      showToast("💧 +250 ml Wasser eingetragen!");
+    }
+  },[pendingOpen,loaded]);
   const delWaterToday = id => {
     setNutrition(n=>{
       const d = n[checklistToday];
