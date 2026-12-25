@@ -45,6 +45,7 @@ async function createWidget() {
   w.backgroundGradient = grad;
   w.setPadding(14, 15, 14, 15);
   w.url = BASE + "/?open=ai-food";
+  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
 
   let d;
   try {
@@ -61,7 +62,53 @@ async function createWidget() {
     return w;
   }
 
+  const isLockRect = config.widgetFamily === "accessoryRectangular";
+  const isLockCirc = config.widgetFamily === "accessoryCircular";
   const isSmall = config.widgetFamily === "small";
+
+  if (isLockRect) {
+    w.backgroundGradient = null;
+    w.setPadding(2, 2, 2, 2);
+    const r1 = w.addStack();
+    r1.centerAlignContent();
+    addSymbol(r1, "flame.fill", 11, Color.white());
+    r1.addSpacer(4);
+    const t1 = r1.addText(d.calories + " / " + d.calorieGoal + " kcal");
+    t1.font = Font.semiboldSystemFont(12);
+    t1.lineLimit = 1;
+    w.addSpacer(2);
+
+    const r2 = w.addStack();
+    r2.centerAlignContent();
+    addSymbol(r2, "drop.fill", 11, Color.white());
+    r2.addSpacer(4);
+    const t2 = r2.addText(d.waterMl + " / " + d.waterGoal + " ml");
+    t2.font = Font.mediumSystemFont(11.5);
+    t2.lineLimit = 1;
+    w.addSpacer(2);
+
+    const r3 = w.addStack();
+    r3.centerAlignContent();
+    addSymbol(r3, d.nextEvent ? "calendar" : "sparkles", 10, Color.white());
+    r3.addSpacer(4);
+    const t3 = r3.addText(d.nextEvent ? ((d.nextEvent.startTime ? d.nextEvent.startTime + " " : "") + d.nextEvent.title) : "Tippen: KI-Essen");
+    t3.font = Font.systemFont(10.5);
+    t3.lineLimit = 1;
+    return w;
+  }
+
+  if (isLockCirc) {
+    w.backgroundGradient = null;
+    w.setPadding(2, 2, 2, 2);
+    const t = w.addText(String(d.calories));
+    t.font = Font.boldSystemFont(13);
+    t.centerAlignText();
+    const sub = w.addText("kcal");
+    sub.font = Font.systemFont(9);
+    sub.centerAlignText();
+    return w;
+  }
+
   const barW = isSmall ? 108 : 112;
   const muted = new Color("#FFFFFF", 0.55);
   const glassBg = new Color("#FFFFFF", 0.08);
